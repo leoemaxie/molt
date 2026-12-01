@@ -1,0 +1,6 @@
+/molt
+/molt.exe
+/dist/
+/molt-bundle/
+*.test
+coverage.out
