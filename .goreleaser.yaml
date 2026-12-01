@@ -1,0 +1,36 @@
+version: 2
+
+project_name: molt
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: molt
+    main: ./cmd/molt
+    binary: molt
+    env:
+      - CGO_ENABLED=0
+    goos: [windows, linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/leoemaxie/molt/internal/version.Version={{.Version}}
+      - -X github.com/leoemaxie/molt/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/leoemaxie/molt/internal/version.Date={{.Date}}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [README.md, LICENSE, AGENTS.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github

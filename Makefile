@@ -1,0 +1,31 @@
+# Convenience targets. Everything here is plain "go" commands, so Windows
+# users without make can run them directly.
+.PHONY: build test lint cross registry native clean
+
+build:
+	go build -trimpath -o molt ./cmd/molt
+
+test:
+	go vet ./...
+	GOOS=windows go vet ./...
+	go test -race ./...
+
+lint:
+	golangci-lint run
+
+cross:
+	GOOS=windows GOARCH=amd64 go build -trimpath -o dist/molt-windows-amd64.exe ./cmd/molt
+	GOOS=windows GOARCH=arm64 go build -trimpath -o dist/molt-windows-arm64.exe ./cmd/molt
+	GOOS=linux GOARCH=amd64 go build -trimpath -o dist/molt-linux-amd64 ./cmd/molt
+	GOOS=darwin GOARCH=arm64 go build -trimpath -o dist/molt-darwin-arm64 ./cmd/molt
+
+# Regenerate registry/ from plugins/*.toml. Sign it with: molt registry sign registry -key YOUR.key
+registry:
+	go run ./cmd/molt registry build plugins -out registry -name molt-official
+
+# The native window is a separate module; see gui/native/README.md.
+native:
+	cd gui/native && go mod tidy && go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
+
+clean:
+	rm -rf molt molt.exe dist

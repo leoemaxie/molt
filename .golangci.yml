@@ -1,0 +1,25 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    gosec:
+      excludes:
+        - G204 # running commands is the point of a plan executor; inputs come from approved plans
+        - G304 # reading files chosen by the user or the manifest is intended
+    misspell:
+      locale: US
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

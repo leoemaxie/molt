@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Smoke test
+        shell: bash
+        run: |
+          go build -o molt-ci ./cmd/molt
+          ./molt-ci version --json
+          ./molt-ci plugins list --json > /dev/null
+          ./molt-ci scan --json --out "$RUNNER_TEMP/bundle" --only git,shell,env,winget > /dev/null
+          ./molt-ci plan --json --bundle "$RUNNER_TEMP/bundle" > /dev/null
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: GOOS=windows go vet ./...
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15
+
+  # The native window is its own module. It has not been built yet, so a
+  # failure here does not block merges until the first green run.
+  native:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Build molt-gui
+        shell: bash
+        working-directory: gui/native
+        run: |
+          go mod tidy
+          go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
