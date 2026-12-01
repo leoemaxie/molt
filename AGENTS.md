@@ -1,0 +1,78 @@
+# AGENTS.md
+
+Guidance for AI agents and scripts that **use** Molt, and for agents that **work on** this repository.
+
+## Using Molt
+
+### Rules
+
+1. Always pass `--json`. Output is exactly one JSON document on stdout. Logs and progress go to stderr.
+2. Never run `molt apply --yes` unless the user approved the plan. Run `molt plan --json` first, show the user the pending actions, then apply.
+3. Treat `status: "manual"` actions as tasks for the user. Molt cannot do them, by design (for example copying SSH keys).
+4. To change what moves, edit `molt.toml`: set `include = false` on an item. Validate edits against `molt schema` before running `plan`.
+
+### Commands
+
+| Command | Purpose | Changes the machine |
+| --- | --- | --- |
+| `molt scan --json [-out DIR] [-only a,b]` | Scan and write a bundle | Writes the bundle folder only |
+| `molt doctor --json [-bundle DIR] [-fail-on error\|warning\|info\|never]` | Report problems | No |
+| `molt plan --json [-bundle DIR] [-only a,b] [-exact]` | List actions | No |
+| `molt apply --json --yes [-bundle DIR] [-only a,b] [-dry-run] [-exact]` | Run pending actions | Yes |
+| `molt plugins list --json` | List plugins | No |
+| `molt plugins test FILE --json [--fixtures DIR]` | Check a plugin, on this machine or against fixture machines | No |
+| `molt plugins search [QUERY] --json` | Search registries | No |
+| `molt plugins install NAME[@VERSION] --json --yes [--registry SRC] [--trust-key KEY]` | Install a plugin and pin it in `plugins.lock` | Writes the plugin folder |
+| `molt plugins update --json --yes` / `remove NAME` / `verify` / `sync --bundle DIR --yes` | Manage installed plugins | Writes the plugin folder |
+| `molt serve --json [-bundle DIR] [-shares a,b] [-no-bundle] [-port N]` | Share the bundle and its cache folders on the local network until stopped. Prints addresses and a pairing code (`molt.serve.v1`) | Opens a network port; read only |
+| `molt pull --json [-find] [-list] [-dry-run] [-shares a,b] [-bundle DIR] [-no-bundle] [-to DIR] [ADDRESS] CODE` | Fetch the bundle and shares from a computer running `serve` (`molt.pull.v1`). Without an address it looks on the network; it refuses to guess between several computers. `-find` lists them. Exit 4 if any file failed | Writes cache folders under the home folder |
+| `molt gui [-no-open]` | Local web interface for people. Agents should use the commands above, not this | Only what the person approves in it |
+| `molt schema` | Print the manifest JSON Schema | No |
+| `molt version --json` | Version, plugin API, schema | No |
+
+Flags work with one or two leading dashes (`-json` and `--json`).
+
+### Output envelope
+
+```json
+{ "schema": "molt.plan.v1", "ok": true, "data": { }, "warnings": [] }
+```
+
+On failure:
+
+```json
+{ "schema": "molt.error.v1", "ok": false, "error": { "code": "usage", "message": "..." } }
+```
+
+Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Error |
+| 2 | Invalid usage, or `apply` refused to run without `--yes` |
+| 3 | `doctor` found a problem at or above `-fail-on` (default `error`) |
+| 4 | `apply` finished with failed actions; run it again to resume |
+
+### Typical flow
+
+```sh
+molt scan --json > scan.json                      # old machine
+molt doctor --json -bundle molt-bundle            # exit 3 means fix errors first
+# copy molt-bundle to the new machine
+molt plan --json                                  # new machine; show the user
+molt apply --json --yes                           # after the user approves
+```
+
+## Working on this repository
+
+- Go 1.24 or later. The only third party dependency is `github.com/pelletier/go-toml/v2`. Do not add dependencies without a strong reason.
+- Layout: `pkg/` is public API (`manifest`, `pluginapi`); `internal/` is everything else. See `docs/ARCHITECTURE.md`.
+- Before you finish: `gofmt -l .` prints nothing, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -race ./...` all pass.
+- Plugins never change the machine. They return `pluginapi.Action` values; only `internal/executor` executes.
+- Never write secret values to a manifest, a bundle, a log or a test fixture. Use `internal/secrets` and the `plugin.Env.Capture` helper, which refuses files that hold secrets.
+- Prefer a declarative plugin in `plugins/` over Go code for a new language or tool. Add a fixture in `plugins/fixtures/` and run `make registry`.
+- A non interactive `plugins install` without `--yes` exits 2 when the plugin is executable or the source is unsigned. Never add `--allow-unsigned` or `--trust-key` on your own; ask the user.
+- Tests use `internal/plugin/plugintest` (fake platform, fake runner, temporary home). Do not touch the real home directory or registry in tests.
