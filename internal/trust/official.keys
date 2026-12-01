@@ -1,0 +1,4 @@
+# Public keys that Molt trusts out of the box, one per line:
+#   molt-ed25519 BASE64 name
+# Empty until the project publishes its first registry signing key.
+# Users can add their own in <config>/molt/plugins/trusted.keys.
