@@ -1,0 +1,34 @@
+# PHP runtime and global Composer packages.
+api = 1
+name = "php"
+version = "0.1.0"
+description = "PHP runtime and global Composer packages"
+homepage = "https://www.php.net"
+priority = 30
+
+[detect]
+any_command = ["php", "composer"]
+
+[[collect]]
+kind = "runtime"
+name = "php"
+command = ["php", "--version"]
+pattern = 'PHP (?P<version>\d+\.\d+\.\d+)'
+source = "php"
+
+[[collect]]
+kind = "package"
+command = ["composer", "global", "show", "--format=text"]
+pattern = '^(?P<name>[a-z0-9_.-]+/[a-z0-9_.-]+)\s+(?P<version>v?\d\S*)'
+per_line = true
+source = "composer"
+
+[install.runtime]
+command = ["mise", "use", "--global", "php@{version}"]
+requires = ["mise"]
+provides = ["php"]
+exact_version = true
+
+[install.package]
+command = ["composer", "global", "require", "{name}"]
+requires = ["composer"]

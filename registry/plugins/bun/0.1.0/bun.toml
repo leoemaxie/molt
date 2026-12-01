@@ -1,0 +1,34 @@
+# Bun runtime and global packages.
+api = 1
+name = "bun"
+version = "0.1.0"
+description = "Bun runtime and global packages"
+homepage = "https://bun.sh"
+priority = 30
+
+[detect]
+any_command = ["bun"]
+
+[[collect]]
+kind = "runtime"
+name = "bun"
+command = ["bun", "--version"]
+pattern = '(?P<version>\d+\.\d+\.\d+)'
+source = "bun"
+
+[[collect]]
+kind = "package"
+command = ["bun", "pm", "ls", "--global"]
+pattern = '(?:├──|└──)\s+(?P<name>@?[^@\s]+)@(?P<version>\S+)'
+per_line = true
+source = "bun"
+
+[install.runtime]
+command = ["mise", "use", "--global", "bun@{version}"]
+requires = ["mise"]
+provides = ["bun", "bunx"]
+exact_version = true
+
+[install.package]
+command = ["bun", "add", "--global", "{name}"]
+requires = ["bun"]

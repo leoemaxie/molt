@@ -1,0 +1,35 @@
+plugin = "ruby"
+name = "ruby with gems"
+
+[[command]]
+line = "ruby --version"
+stdout = "ruby 3.3.6 (2024-11-05 revision 75015d4c1f) [x64-mingw-ucrt]\n"
+
+[[command]]
+line = "gem list --local --no-details"
+stdout = """
+*** LOCAL GEMS ***
+
+bigdecimal (default: 3.1.8)
+bundler (2.5.22)
+rails (7.2.2, 7.1.5)
+rubocop (1.69.0)
+"""
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:ruby:ruby"
+version = "3.3.6"
+[[expect.item]]
+id = "package:ruby:rails"
+version = "7.2.2"
+[[expect.item]]
+id = "package:ruby:rubocop"
+version = "1.69.0"
+
+[[plan]]
+kind = "package"
+name = "rubocop"
+command = ["gem", "install", "rubocop"]

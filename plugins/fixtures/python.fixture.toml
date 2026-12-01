@@ -1,0 +1,28 @@
+plugin = "python"
+name = "python with pipx apps"
+
+[[command]]
+line = "python --version"
+stdout = "Python 3.12.7\n"
+
+[[command]]
+line = "pipx list --short"
+stdout = "black 24.10.0\nhttpie 3.2.4\n"
+
+[expect]
+detected = true
+[[expect.item]]
+id = "runtime:python:python"
+version = "3.12.7"
+[[expect.item]]
+id = "package:python:black"
+version = "24.10.0"
+
+[[expect.share]]
+name = "pip-cache"
+path = "~/AppData/Local/pip/Cache"
+
+[[plan]]
+kind = "package"
+name = "black"
+command = ["pipx", "install", "black"]

@@ -1,0 +1,42 @@
+# Node.js runtime and global npm packages.
+api = 1
+name = "node"
+version = "0.2.0"
+description = "Node.js runtime and global npm packages"
+homepage = "https://nodejs.org"
+priority = 30
+
+[detect]
+any_command = ["node", "npm"]
+
+[[collect]]
+kind = "runtime"
+name = "node"
+command = ["node", "--version"]
+pattern = 'v(?P<version>\d+\.\d+\.\d+)'
+source = "node"
+eol_product = "nodejs"
+
+[[collect]]
+kind = "package"
+command = ["npm", "ls", "--global", "--depth=0"]
+pattern = '(?:├──|└──|\+--|`--)\s+(?P<name>@?[^@\s]+)@(?P<version>\S+)'
+per_line = true
+source = "npm"
+exclude = ["npm", "corepack"]
+
+[install.runtime]
+command = ["mise", "use", "--global", "node@{version}"]
+requires = ["mise"]
+provides = ["node", "npm", "npx"]
+exact_version = true
+
+[install.package]
+command = ["npm", "install", "--global", "{name}"]
+requires = ["npm"]
+
+[[share]]
+name = "npm-cache"
+description = "npm download cache: packages install without downloading again"
+path = "~/.npm"
+windows_path = "~/AppData/Local/npm-cache"

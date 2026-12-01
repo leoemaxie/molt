@@ -1,0 +1,34 @@
+# .NET SDK and global .NET tools.
+api = 1
+name = "dotnet"
+version = "0.1.0"
+description = ".NET SDK and global .NET tools"
+homepage = "https://dotnet.microsoft.com"
+priority = 30
+
+[detect]
+any_command = ["dotnet"]
+
+[[collect]]
+kind = "runtime"
+name = "dotnet"
+command = ["dotnet", "--version"]
+pattern = '(?P<version>\d+\.\d+\.\d+)'
+source = "dotnet"
+
+[[collect]]
+kind = "package"
+command = ["dotnet", "tool", "list", "--global"]
+pattern = '^(?P<name>[A-Za-z0-9_.-]+)\s+(?P<version>\d+\.\d+\S*)\s+\S+'
+per_line = true
+source = "dotnet-tool"
+
+[install.runtime]
+command = ["mise", "use", "--global", "dotnet@{version}"]
+requires = ["mise"]
+provides = ["dotnet"]
+exact_version = true
+
+[install.package]
+command = ["dotnet", "tool", "install", "--global", "{name}"]
+requires = ["dotnet"]

@@ -1,0 +1,25 @@
+# Example declarative plugin: no code, one file.
+# Copy it into your plugin directory and run:
+#   molt plugins test deno.toml
+api = 1
+name = "deno"
+version = "0.1.0"
+description = "Deno runtime"
+homepage = "https://deno.com"
+priority = 30
+
+[detect]
+any_command = ["deno"]
+
+[[collect]]
+kind = "runtime"
+name = "deno"
+command = ["deno", "--version"]
+pattern = 'deno (?P<version>\d+\.\d+\.\d+)'
+source = "deno"
+
+[install.runtime]
+command = ["mise", "use", "--global", "deno@{version}"]
+requires = ["mise"]
+provides = ["deno"]
+exact_version = true

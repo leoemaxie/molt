@@ -1,0 +1,27 @@
+plugin = "php"
+name = "php with composer globals"
+
+[[command]]
+line = "php --version"
+stdout = "PHP 8.3.14 (cli) (built: Nov 21 2024 14:55:03) (NTS Visual C++ 2019 x64)\n"
+
+[[command]]
+line = "composer global show --format=text"
+stdout = "laravel/installer v5.10.0 Laravel application installer.\nfriendsofphp/php-cs-fixer v3.65.0 A tool to automatically fix PHP code style\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:php:php"
+version = "8.3.14"
+[[expect.item]]
+id = "package:php:laravel/installer"
+version = "v5.10.0"
+[[expect.item]]
+id = "package:php:friendsofphp/php-cs-fixer"
+
+[[plan]]
+kind = "package"
+name = "laravel/installer"
+command = ["composer", "global", "require", "laravel/installer"]

@@ -1,0 +1,37 @@
+plugin = "dotnet"
+name = "dotnet sdk and tools"
+
+[[command]]
+line = "dotnet --version"
+stdout = "8.0.404\n"
+
+[[command]]
+line = "dotnet tool list --global"
+stdout = """
+Package Id      Version      Commands
+-----------------------------------------
+dotnet-ef       8.0.11       dotnet-ef
+csharpier       0.30.3       dotnet-csharpier
+"""
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:dotnet:dotnet"
+version = "8.0.404"
+[[expect.item]]
+id = "package:dotnet:dotnet-ef"
+version = "8.0.11"
+[[expect.item]]
+id = "package:dotnet:csharpier"
+version = "0.30.3"
+
+[[expect.share]]
+name = "nuget-packages"
+path = "~/.nuget/packages"
+
+[[plan]]
+kind = "package"
+name = "csharpier"
+command = ["dotnet", "tool", "install", "--global", "csharpier"]

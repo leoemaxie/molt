@@ -1,0 +1,34 @@
+# Dart SDK and globally activated pub packages.
+api = 1
+name = "dart"
+version = "0.1.0"
+description = "Dart SDK and globally activated pub packages"
+homepage = "https://dart.dev"
+priority = 30
+
+[detect]
+any_command = ["dart", "flutter"]
+
+[[collect]]
+kind = "runtime"
+name = "dart"
+command = ["dart", "--version"]
+pattern = 'Dart SDK version: (?P<version>\d+\.\d+\.\d+)'
+source = "dart"
+
+[[collect]]
+kind = "package"
+command = ["dart", "pub", "global", "list"]
+pattern = '^(?P<name>[a-z0-9_]+) (?P<version>\d\S*)$'
+per_line = true
+source = "pub"
+
+[install.runtime]
+command = ["mise", "use", "--global", "dart@{version}"]
+requires = ["mise"]
+provides = ["dart"]
+exact_version = true
+
+[install.package]
+command = ["dart", "pub", "global", "activate", "{name}"]
+requires = ["dart"]

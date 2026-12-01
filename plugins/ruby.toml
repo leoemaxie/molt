@@ -1,0 +1,35 @@
+# Ruby runtime and installed gems.
+api = 1
+name = "ruby"
+version = "0.1.0"
+description = "Ruby runtime and installed gems"
+homepage = "https://www.ruby-lang.org"
+priority = 30
+
+[detect]
+any_command = ["ruby", "gem"]
+
+[[collect]]
+kind = "runtime"
+name = "ruby"
+command = ["ruby", "--version"]
+pattern = 'ruby (?P<version>\d+\.\d+\.\d+)'
+source = "ruby"
+
+[[collect]]
+kind = "package"
+command = ["gem", "list", "--local", "--no-details"]
+pattern = '^(?P<name>[A-Za-z0-9_.-]+) \((?P<version>\d[^),\s]*)'
+per_line = true
+source = "gem"
+exclude = ["bundler", "rake", "minitest", "test-unit", "power_assert", "rexml", "rss", "net-ftp", "net-imap", "net-pop", "net-smtp", "matrix", "prime", "rbs", "typeprof", "debug", "racc", "rdoc"]
+
+[install.runtime]
+command = ["mise", "use", "--global", "ruby@{version}"]
+requires = ["mise"]
+provides = ["ruby", "gem"]
+exact_version = true
+
+[install.package]
+command = ["gem", "install", "{name}"]
+requires = ["gem"]

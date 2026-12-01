@@ -1,0 +1,6 @@
+plugin = "node"
+name = "node not installed"
+
+[expect]
+detected = false
+exact = true

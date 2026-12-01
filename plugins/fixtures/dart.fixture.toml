@@ -1,0 +1,28 @@
+plugin = "dart"
+name = "dart with pub globals"
+
+[[command]]
+line = "dart --version"
+stdout = "Dart SDK version: 3.5.4 (stable) (Wed Oct 16 16:18:51 2024 +0000) on \"windows_x64\"\n"
+
+[[command]]
+line = "dart pub global list"
+stdout = "melos 6.2.0\nfvm 3.2.1\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:dart:dart"
+version = "3.5.4"
+[[expect.item]]
+id = "package:dart:melos"
+version = "6.2.0"
+[[expect.item]]
+id = "package:dart:fvm"
+version = "3.2.1"
+
+[[plan]]
+kind = "package"
+name = "melos"
+command = ["dart", "pub", "global", "activate", "melos"]

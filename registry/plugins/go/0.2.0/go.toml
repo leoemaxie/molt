@@ -1,0 +1,29 @@
+# Go toolchain.
+api = 1
+name = "go"
+version = "0.2.0"
+description = "Go toolchain"
+homepage = "https://go.dev"
+priority = 30
+
+[detect]
+any_command = ["go"]
+
+[[collect]]
+kind = "runtime"
+name = "go"
+command = ["go", "version"]
+pattern = 'go version go(?P<version>\d+\.\d+(?:\.\d+)?)'
+source = "go"
+eol_product = "go"
+
+[install.runtime]
+command = ["mise", "use", "--global", "go@{version}"]
+requires = ["mise"]
+provides = ["go", "gofmt"]
+exact_version = true
+
+[[share]]
+name = "module-cache"
+description = "Downloaded Go modules"
+path = "~/go/pkg/mod/cache/download"

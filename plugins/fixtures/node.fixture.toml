@@ -1,0 +1,45 @@
+plugin = "node"
+name = "node with global packages"
+os = "windows"
+
+[[command]]
+line = "node --version"
+stdout = "v22.11.0\n"
+
+[[command]]
+line = "npm ls --global --depth=0"
+stdout = """
+C:\\Users\\leo\\AppData\\Roaming\\npm
+├── corepack@0.30.0
+├── npm@10.9.0
+├── typescript@5.6.3
+└── @angular/cli@18.2.0
+"""
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:node:node"
+version = "22.11.0"
+[[expect.item]]
+id = "package:node:typescript"
+version = "5.6.3"
+[[expect.item]]
+id = "package:node:@angular/cli"
+version = "18.2.0"
+
+[[expect.share]]
+name = "npm-cache"
+path = "~/AppData/Local/npm-cache"
+
+[[plan]]
+kind = "runtime"
+name = "node"
+version = "22.11.0"
+command = ["mise", "use", "--global", "node@22.11.0"]
+
+[[plan]]
+kind = "package"
+name = "typescript"
+command = ["npm", "install", "--global", "--prefer-offline", "typescript"]

@@ -1,0 +1,39 @@
+# Rust toolchain and tools installed with cargo install.
+api = 1
+name = "rust"
+version = "0.2.0"
+description = "Rust toolchain and cargo installed tools"
+homepage = "https://www.rust-lang.org"
+priority = 30
+
+[detect]
+any_command = ["rustc", "cargo"]
+
+[[collect]]
+kind = "runtime"
+name = "rust"
+command = ["rustc", "--version"]
+pattern = 'rustc (?P<version>\d+\.\d+\.\d+)'
+source = "rustc"
+
+[[collect]]
+kind = "package"
+command = ["cargo", "install", "--list"]
+pattern = '^(?P<name>[A-Za-z0-9_-]+) v(?P<version>[^:\s]+):'
+per_line = true
+source = "cargo"
+
+[install.runtime]
+command = ["mise", "use", "--global", "rust@{version}"]
+requires = ["mise"]
+provides = ["rustc", "cargo"]
+exact_version = true
+
+[install.package]
+command = ["cargo", "install", "{name}"]
+requires = ["cargo"]
+
+[[share]]
+name = "cargo-crates"
+description = "Downloaded Rust crates"
+path = "~/.cargo/registry/cache"

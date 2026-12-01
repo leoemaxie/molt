@@ -1,0 +1,49 @@
+# Python runtime and pipx applications.
+api = 1
+name = "python"
+version = "0.2.0"
+description = "Python runtime and applications installed with pipx"
+homepage = "https://www.python.org"
+priority = 30
+
+[detect]
+any_command = ["python", "python3", "pipx"]
+
+[[collect]]
+kind = "runtime"
+name = "python"
+command = ["python", "--version"]
+pattern = 'Python (?P<version>\d+\.\d+\.\d+)'
+source = "python"
+eol_product = "python"
+
+[[collect]]
+kind = "runtime"
+name = "python"
+command = ["python3", "--version"]
+pattern = 'Python (?P<version>\d+\.\d+\.\d+)'
+source = "python3"
+eol_product = "python"
+
+[[collect]]
+kind = "package"
+command = ["pipx", "list", "--short"]
+pattern = '^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*) (?P<version>\S+)'
+per_line = true
+source = "pipx"
+
+[install.runtime]
+command = ["mise", "use", "--global", "python@{version}"]
+requires = ["mise"]
+provides = ["python", "pip"]
+exact_version = true
+
+[install.package]
+command = ["pipx", "install", "{name}"]
+requires = ["pipx"]
+
+[[share]]
+name = "pip-cache"
+description = "pip download cache used by pipx and pip"
+path = "~/.cache/pip"
+windows_path = "~/AppData/Local/pip/Cache"

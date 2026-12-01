@@ -1,0 +1,23 @@
+plugin = "java"
+name = "java prints its version on stderr"
+
+[[command]]
+line = "java -version"
+stderr = 'openjdk version "21.0.5" 2024-10-15 LTS\nOpenJDK Runtime Environment Temurin-21.0.5+11 (build 21.0.5+11-LTS)\n'
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:java:java"
+version = "21.0.5"
+
+[[expect.share]]
+name = "maven-repository"
+path = "~/.m2/repository"
+
+[[plan]]
+kind = "runtime"
+name = "java"
+version = "21.0.5"
+command = ["mise", "use", "--global", "java@21"]

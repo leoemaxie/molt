@@ -1,0 +1,23 @@
+plugin = "go"
+name = "go toolchain"
+
+[[command]]
+line = "go version"
+stdout = "go version go1.24.1 windows/amd64\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "runtime:go:go"
+version = "1.24.1"
+
+[[expect.share]]
+name = "module-cache"
+path = "~/go/pkg/mod/cache/download"
+
+[[plan]]
+kind = "runtime"
+name = "go"
+version = "1.24.1"
+command = ["mise", "use", "--global", "go@1.24.1"]

@@ -1,0 +1,36 @@
+plugin = "rust"
+name = "rust with cargo tools"
+
+[[command]]
+line = "rustc --version"
+stdout = "rustc 1.83.0 (90b35a623 2024-11-26)\n"
+
+[[command]]
+line = "cargo install --list"
+stdout = """
+ripgrep v14.1.1:
+    rg.exe
+cargo-edit v0.13.0:
+    cargo-add.exe
+"""
+
+[expect]
+detected = true
+[[expect.item]]
+id = "runtime:rust:rust"
+version = "1.83.0"
+[[expect.item]]
+id = "package:rust:ripgrep"
+version = "14.1.1"
+[[expect.item]]
+id = "package:rust:cargo-edit"
+version = "0.13.0"
+
+[[expect.share]]
+name = "cargo-crates"
+path = "~/.cargo/registry/cache"
+
+[[plan]]
+kind = "package"
+name = "ripgrep"
+command = ["cargo", "install", "ripgrep"]

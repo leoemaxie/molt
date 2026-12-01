@@ -1,0 +1,261 @@
+{
+  "schema": "molt.registry.v1",
+  "name": "molt-official",
+  "plugins": [
+    {
+      "name": "bun",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Bun runtime and global packages",
+      "homepage": "https://bun.sh",
+      "artifacts": [
+        {
+          "path": "plugins/bun/0.1.0/bun.toml",
+          "sha256": "9e9e351e2d79012fd5609f7a1eba2cf69a60e4a0830855eb914c8af4ec25f0b8",
+          "size": 729
+        }
+      ]
+    },
+    {
+      "name": "dart",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Dart SDK and globally activated pub packages",
+      "homepage": "https://dart.dev",
+      "artifacts": [
+        {
+          "path": "plugins/dart/0.1.0/dart.toml",
+          "sha256": "b6649b7e38077c1a6cc64636c417fbe534cc45366cf60b5d3ea0e4176aeeba93",
+          "size": 778
+        }
+      ]
+    },
+    {
+      "name": "dotnet",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": ".NET SDK and global .NET tools",
+      "homepage": "https://dotnet.microsoft.com",
+      "artifacts": [
+        {
+          "path": "plugins/dotnet/0.1.0/dotnet.toml",
+          "sha256": "6cd651e21100f2885d4315c4555a41631b7896623d0fb7ff6c0790184d560210",
+          "size": 784
+        }
+      ]
+    },
+    {
+      "name": "dotnet",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": ".NET SDK and global .NET tools",
+      "homepage": "https://dotnet.microsoft.com",
+      "artifacts": [
+        {
+          "path": "plugins/dotnet/0.2.0/dotnet.toml",
+          "sha256": "c3f2e45347236445b67407d96faf608a5c5dbb366c2b1dba10aedf34e077a926",
+          "size": 877
+        }
+      ]
+    },
+    {
+      "name": "go",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Go toolchain",
+      "homepage": "https://go.dev",
+      "artifacts": [
+        {
+          "path": "plugins/go/0.1.0/go.toml",
+          "sha256": "3d49e475d10100b57892a7bcef69e5cbfc950595f0a3eab3d13b4efdd76ae790",
+          "size": 457
+        }
+      ]
+    },
+    {
+      "name": "go",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Go toolchain",
+      "homepage": "https://go.dev",
+      "artifacts": [
+        {
+          "path": "plugins/go/0.2.0/go.toml",
+          "sha256": "e16e10549a5e344863e0755f46712d91fa4a95e981c5ef79a8362ae0bb48e76b",
+          "size": 565
+        }
+      ]
+    },
+    {
+      "name": "java",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Java runtime",
+      "homepage": "https://openjdk.org",
+      "artifacts": [
+        {
+          "path": "plugins/java/0.1.0/java.toml",
+          "sha256": "1ef5f5e524bb98f409c2d6e3971196de2dd610fe75a98f707c61aad4088f1c05",
+          "size": 485
+        }
+      ]
+    },
+    {
+      "name": "java",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Java runtime",
+      "homepage": "https://openjdk.org",
+      "artifacts": [
+        {
+          "path": "plugins/java/0.2.0/java.toml",
+          "sha256": "fec8886c118b4952ce4e7ec13434768315f8edb11f6bad82c422f454a17aef83",
+          "size": 587
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Node.js runtime and global npm packages",
+      "homepage": "https://nodejs.org",
+      "artifacts": [
+        {
+          "path": "plugins/node/0.1.0/node.toml",
+          "sha256": "469810d3dac7ebbe94897a8a8cc83d326b040cfb94beada68bfc8090df95d98e",
+          "size": 843
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Node.js runtime and global npm packages",
+      "homepage": "https://nodejs.org",
+      "artifacts": [
+        {
+          "path": "plugins/node/0.2.0/node.toml",
+          "sha256": "af4f502e3bd8e502524a83f98262e03bfc84aafb2829e74ac3513b1d9dbccf61",
+          "size": 1011
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "version": "0.2.1",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Node.js runtime and global npm packages",
+      "homepage": "https://nodejs.org",
+      "artifacts": [
+        {
+          "path": "plugins/node/0.2.1/node.toml",
+          "sha256": "90d192aed4376ad6a3787d27953c65761823a2a9618f7443a5b69acaba41bfc8",
+          "size": 1031
+        }
+      ]
+    },
+    {
+      "name": "php",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "PHP runtime and global Composer packages",
+      "homepage": "https://www.php.net",
+      "artifacts": [
+        {
+          "path": "plugins/php/0.1.0/php.toml",
+          "sha256": "0b78621344111f8d07b4173f4ca0dbb88f6b034abe3cce414d5e35185a22be99",
+          "size": 790
+        }
+      ]
+    },
+    {
+      "name": "python",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Python runtime and applications installed with pipx",
+      "homepage": "https://www.python.org",
+      "artifacts": [
+        {
+          "path": "plugins/python/0.1.0/python.toml",
+          "sha256": "6982c24b5601c04db26e45c2703b92d72addf7572ab7f4aedf31cc04b4a4b2b2",
+          "size": 983
+        }
+      ]
+    },
+    {
+      "name": "python",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Python runtime and applications installed with pipx",
+      "homepage": "https://www.python.org",
+      "artifacts": [
+        {
+          "path": "plugins/python/0.2.0/python.toml",
+          "sha256": "965fd05de38a0da54191e6657e1fb428b7df1bf1a89f05657d4fb1a80f6e8ff4",
+          "size": 1134
+        }
+      ]
+    },
+    {
+      "name": "ruby",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Ruby runtime and installed gems",
+      "homepage": "https://www.ruby-lang.org",
+      "artifacts": [
+        {
+          "path": "plugins/ruby/0.1.0/ruby.toml",
+          "sha256": "24fedfe141c4460e4964e0744801546966a2fe3096666be58da143c5b0c57793",
+          "size": 947
+        }
+      ]
+    },
+    {
+      "name": "rust",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Rust toolchain and cargo installed tools",
+      "homepage": "https://www.rust-lang.org",
+      "artifacts": [
+        {
+          "path": "plugins/rust/0.1.0/rust.toml",
+          "sha256": "e7d9c2671c10b21f7a0b9c04717916cf1453e7cd73d2281cb3c38f7313cfb00d",
+          "size": 781
+        }
+      ]
+    },
+    {
+      "name": "rust",
+      "version": "0.2.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Rust toolchain and cargo installed tools",
+      "homepage": "https://www.rust-lang.org",
+      "artifacts": [
+        {
+          "path": "plugins/rust/0.2.0/rust.toml",
+          "sha256": "5eb185dbc21caa3fc53ef67effcf13ec583c7a77e24dbfad38a8d8ff2803668f",
+          "size": 886
+        }
+      ]
+    }
+  ]
+}
