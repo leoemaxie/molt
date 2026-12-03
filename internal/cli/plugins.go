@@ -202,7 +202,7 @@ type installData struct {
 func (a *app) approver(pf *pluginFlags) func(registry.Plugin, string) error {
 	return func(p registry.Plugin, signedBy string) error {
 		// Executable plugins run code; unsigned registries are unverified.
-		// Both need a person's yes, or --yes from a script.
+		// Both need interactive confirmation, or --yes in a script.
 		risky := p.Kind == registry.KindExec || signedBy == ""
 		if !risky || pf.yes {
 			return nil

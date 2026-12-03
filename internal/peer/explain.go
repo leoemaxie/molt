@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Explain turns a transfer error into something a person can act on.
+// Explain turns a transfer error into a message the user can act on.
 func Explain(err error) string {
 	var verify *tls.CertificateVerificationError
 	switch {

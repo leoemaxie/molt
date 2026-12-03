@@ -1,6 +1,6 @@
-// Package engine is the one API that every frontend uses: the CLI, the
-// desktop app and agents call Scan, Doctor, Plan and Apply here, so their
-// behaviour cannot drift apart.
+// Package engine implements Scan, Doctor, Plan and Apply. Every frontend (the
+// CLI, the GUI and any program that embeds Molt) goes through it, so their
+// behavior stays consistent.
 package engine
 
 import (

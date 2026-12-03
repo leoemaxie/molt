@@ -52,7 +52,7 @@ type Entry struct {
 	SHA256 string `json:"sha256"`
 }
 
-// ShareInfo summarizes a share for the person choosing what to fetch.
+// ShareInfo summarizes a share so a client can choose what to fetch.
 type ShareInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
@@ -139,7 +139,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		indexes: map[string]*shareIndex{}, infos: map[string]ShareInfo{}, hashes: map[hashKey]string{}}, nil
 }
 
-// Code is the pairing code to show the person.
+// Code returns the pairing code to display to the user.
 func (s *Server) Code() string { return formatCode(s.fp, s.pin) }
 
 // Serve answers requests on ln over TLS until ctx ends. It stops by itself

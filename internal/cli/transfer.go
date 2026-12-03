@@ -19,7 +19,7 @@ import (
 	"github.com/leoemaxie/molt/pkg/manifest"
 )
 
-// shareData is the JSON result of molt serve when it starts.
+// serveData is the JSON result of molt serve when it starts.
 type serveData struct {
 	Addresses []string     `json:"addresses"`
 	Port      int          `json:"port"`

@@ -14,9 +14,9 @@ import (
 // A pairing code is 24 letters and digits shown in groups of four. The first
 // 16 characters are the first 10 bytes of the server certificate's SHA-256
 // fingerprint (80 bits, so an attacker cannot make a look alike certificate);
-// the last 8 are a secret PIN (40 bits) the client must present. The person
+// the last 8 are a secret PIN (40 bits) the client must present. The user
 // carries the code from one screen to the other, so a stranger on the same
-// Wi-Fi can neither impersonate the old computer nor read from it.
+// network can neither impersonate the old computer nor read from it.
 const (
 	fpBytes   = 10
 	pinBytes  = 5
@@ -46,7 +46,7 @@ func fingerprint(der []byte) [fpBytes]byte {
 	return fp
 }
 
-// formatCode builds the code shown to the person.
+// formatCode builds the pairing code displayed to the user.
 func formatCode(fp [fpBytes]byte, pin string) string {
 	raw := b32.EncodeToString(fp[:]) + pin
 	var parts []string
@@ -56,8 +56,8 @@ func formatCode(fp [fpBytes]byte, pin string) string {
 	return strings.Join(parts, "-")
 }
 
-// ParseCode reads a pairing code typed or pasted by a person. Case, spaces
-// and dashes do not matter.
+// parseCode reads a pairing code typed or pasted by the user. Case, spaces
+// and dashes are ignored.
 func parseCode(s string) (code, error) {
 	s = strings.ToUpper(strings.NewReplacer("-", "", " ", "", "\t", "", "\n", "").Replace(s))
 	if len(s) != codeChars {

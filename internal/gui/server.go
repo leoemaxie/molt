@@ -1,7 +1,7 @@
 // Package gui is Molt's desktop interface: a small local web server that
-// serves one embedded page and a JSON API over internal/engine. The CLI, the
-// agents and this interface all call the same engine, so they cannot drift
-// apart. It listens on the loopback address only and needs a random token.
+// serves one embedded page and a JSON API over internal/engine, the same
+// engine the CLI uses. It listens on the loopback address only and requires a
+// random token on every API call.
 package gui
 
 import (
@@ -141,7 +141,7 @@ func secureHeaders(h http.Handler) http.Handler {
 }
 
 // hostCheck rejects requests whose Host is not one of hosts, which stops DNS
-// rebinding from a web page the user happens to have open.
+// rebinding from a page open in the user's browser.
 func hostCheck(hosts []string, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host

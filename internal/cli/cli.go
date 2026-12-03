@@ -26,7 +26,7 @@ import (
 )
 
 // Exit codes. They are part of Molt's public contract for scripts and
-// agents; see AGENTS.md.
+// other programs that drive the CLI.
 const (
 	ExitOK       = 0 // success
 	ExitError    = 1 // something failed

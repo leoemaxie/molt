@@ -15,8 +15,8 @@ import (
 	"github.com/leoemaxie/molt/pkg/manifest"
 )
 
-// shareState is the running share server. It runs beside the jobs, because
-// the person keeps it open while the other computer fetches.
+// shareState is the running share server. It is tracked separately from jobs
+// because it stays up until stopped, while the other computer fetches.
 type shareState struct {
 	cancel context.CancelFunc
 	done   chan struct{}
