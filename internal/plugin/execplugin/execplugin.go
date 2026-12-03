@@ -71,8 +71,8 @@ func (p *Plugin) Detect(ctx context.Context, env *plugin.Env) (bool, error) {
 }
 
 // Collect implements plugin.Collector. Items are attributed to this plugin
-// whatever the plugin wrote, and artifacts are dropped: only built in
-// plugins may capture files into a bundle in API 1.
+// whatever the plugin wrote, and artifacts are dropped: only built-in
+// plugins may capture files into a bundle.
 func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, error) {
 	resp, err := p.call(ctx, request(env, pluginapi.MethodCollect))
 	if err != nil {

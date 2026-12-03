@@ -118,7 +118,7 @@ func TestUnsignedAndUntrusted(t *testing.T) {
 		t.Fatalf("%v %+v", err, res)
 	}
 
-	// Signed by a key we do not trust.
+	// Signed by a key that is not trusted.
 	reg2, _ := makeRegistry(t, true)
 	st2 := &Store{Root: t.TempDir()}
 	if _, err := st2.Install(ctx, registry.NewClient(nil), registry.Source{Location: reg2}, req); err == nil || !strings.Contains(err.Error(), "trust") {

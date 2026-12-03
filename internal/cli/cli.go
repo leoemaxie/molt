@@ -1,7 +1,6 @@
 // Package cli is Molt's command line frontend. It parses flags, calls the
 // engine and prints either readable text or one JSON document per command.
-// It uses only the standard library flag package, which keeps the binary
-// small and its startup fast.
+// It uses only the standard library flag package.
 package cli
 
 import (

@@ -256,8 +256,8 @@ type dirEntry struct {
 	Bundle bool   `json:"bundle"` // the folder holds a molt.toml
 }
 
-// handleFS lists sub folders, so people can pick a bundle without typing a
-// path. Only folder names are returned, never file contents.
+// handleFS lists subdirectories so the page can offer a directory picker.
+// It returns directory names only, never file contents.
 func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Query().Get("path")
 	if p == "" {
@@ -414,8 +414,6 @@ func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 		"machine_os": m.Machine.OS,
 	})
 }
-
-// ---- jobs ----
 
 func (s *Server) isBusy() bool {
 	s.mu.Lock()

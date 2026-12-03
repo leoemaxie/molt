@@ -1,5 +1,5 @@
 // Package term handles terminal detection and minimal ANSI styling without
-// third party dependencies. Colour is off when output is not a terminal,
+// third party dependencies. Color is disabled when output is not a terminal,
 // when NO_COLOR is set, or when the terminal cannot show it.
 package term
 
@@ -11,7 +11,7 @@ func IsTerminal(f *os.File) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-// ColorEnabled decides whether to colour output written to f.
+// ColorEnabled decides whether to color output written to f.
 func ColorEnabled(f *os.File) bool {
 	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
 		return false

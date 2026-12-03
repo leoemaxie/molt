@@ -71,8 +71,8 @@ func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, err
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = 5 * time.Second
-	// Output is captured, so a prompt would wait forever where nobody can
-	// see it. Make Git fail fast instead of asking for credentials.
+	// Output is captured, so an interactive prompt would block forever.
+	// Make Git fail instead of prompting for credentials.
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	hideWindow(cmd)
 	err := cmd.Run()

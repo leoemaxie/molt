@@ -9,8 +9,8 @@ import (
 	"github.com/leoemaxie/molt/pkg/pluginapi"
 )
 
-// unix is the Linux and macOS adapter. In v1 it supports scanning and
-// development; moves between Unix machines arrive with the v3 adapters.
+// unix is the Linux and macOS adapter. It supports scanning only; it cannot
+// yet set persistent environment variables or PATH entries.
 type unix struct{ base }
 
 func current() Platform { return unix{} }

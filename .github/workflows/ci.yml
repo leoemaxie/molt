@@ -45,8 +45,8 @@ jobs:
         with:
           version: v2.15
 
-  # The native window is its own module. It has not been built yet, so a
-  # failure here does not block merges until the first green run.
+  # The native window is a separate module. A failure in this job does not
+  # block merges.
   native:
     runs-on: windows-latest
     continue-on-error: true

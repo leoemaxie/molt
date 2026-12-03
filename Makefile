@@ -1,5 +1,5 @@
-# Convenience targets. Everything here is plain "go" commands, so Windows
-# users without make can run them directly.
+# Developer targets. Each one wraps plain `go` commands, so they can also be
+# run directly where make is unavailable.
 .PHONY: build test lint cross registry native clean
 
 build:

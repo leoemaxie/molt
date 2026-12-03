@@ -11,8 +11,8 @@ const enableVirtualTerminalProcessing = 0x0004
 
 var procSetConsoleMode = syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleMode")
 
-// enableVT turns on ANSI escape handling in the Windows console, which
-// Windows Terminal has on already and classic consoles need asked for.
+// enableVT enables ANSI escape sequence processing in the Windows console.
+// Windows Terminal enables it by default; the classic console does not.
 func enableVT(f *os.File) bool {
 	h := syscall.Handle(f.Fd())
 	var mode uint32

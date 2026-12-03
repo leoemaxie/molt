@@ -1,9 +1,9 @@
 "use strict";
-// Molt desktop interface. All logic lives in the Go engine; this file only
+// Molt GUI. All logic lives in the Go engine; this file only
 // draws screens and calls /api. Text from the machine is always inserted with
 // textContent, never as HTML.
 
-// The token comes from the address (browser) or from the page itself (native window).
+// The token comes from the URL fragment (browser) or from the page itself (native window).
 const token =
   decodeURIComponent(location.hash.slice(1)) ||
   document.querySelector("meta[name=molt-token]")?.content ||
@@ -90,7 +90,7 @@ function steps(names, current) {
 const OLD = ["Scan", "Health check", "Choose", "Done"];
 const NEW = ["Open bundle", "Review", "Install"];
 
-// ---------- home ----------
+// Home screen.
 function home() {
   steps([], -1);
   show(
@@ -127,7 +127,7 @@ function home() {
   );
 }
 
-// ---------- shared ----------
+// Shared helpers.
 async function poll(id, onEvents) {
   let since = 0;
   for (;;) {
@@ -150,7 +150,7 @@ function pathBox(value, onChange) {
   return input;
 }
 
-// ---------- old computer ----------
+// Old computer: scan, review and share.
 async function scanView() {
   steps(OLD, 0);
   state.bundle = state.bundle || state.info.default_bundle;
@@ -728,7 +728,7 @@ async function shareView() {
   }
 }
 
-// ---------- new computer ----------
+// New computer: plan, apply and fetch.
 async function openView(message) {
   steps(NEW, 0);
   state.bundle = state.bundle || state.info.default_bundle;
@@ -1430,7 +1430,7 @@ async function finishView(r, dry) {
       )
     ).actions.filter((a) => a.status === "manual");
   } catch {
-    /* the summary still stands */
+    /* the summary remains valid */
   }
   show(
     h(
@@ -1517,7 +1517,7 @@ async function finishView(r, dry) {
   );
 }
 
-// ---------- boot ----------
+// Startup.
 $("#pluginsBtn").addEventListener("click", () => {
   $("#pluginsList").replaceChildren(
     h(

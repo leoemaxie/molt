@@ -1,6 +1,6 @@
 // Package declarative implements plugins written as a single TOML file with
-// no code. Most languages and tools only need to say how to detect them, how
-// to read versions and package lists, and how to install an item.
+// no code. A spec declares how to detect a tool, how to read its versions and
+// package lists, and how to install an item.
 package declarative
 
 import (

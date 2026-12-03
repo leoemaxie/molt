@@ -11,7 +11,8 @@ import (
 	"time"
 )
 
-// newCertificate makes a throwaway certificate for one serving session.
+// newCertificate returns a self-signed certificate valid for one serving
+// session.
 func newCertificate() (tls.Certificate, [fpBytes]byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

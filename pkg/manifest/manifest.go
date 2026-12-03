@@ -109,7 +109,7 @@ type Item struct {
 }
 
 // Artifact points at the bytes behind an item: a captured file in the bundle,
-// an installer to download, or (in v2) a file to copy from a peer machine.
+// or an installer to download.
 type Artifact struct {
 	Path   string `toml:"path,omitempty" json:"path,omitempty"`
 	URL    string `toml:"url,omitempty" json:"url,omitempty"`

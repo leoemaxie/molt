@@ -1,7 +1,7 @@
 // Package registry reads plugin registries. A registry is a folder or a web
 // location holding index.json, an optional detached signature index.json.sig
 // and the plugin files the index points to. A Git repository served over
-// HTTPS works, so anyone can host one for free.
+// HTTPS is a valid registry.
 package registry
 
 import (
@@ -207,7 +207,7 @@ type Client struct {
 	AllowUnsigned bool
 }
 
-// NewClient returns a client with sensible timeouts.
+// NewClient returns a Client with default timeouts.
 func NewClient(keys []trust.Key) *Client {
 	return &Client{HTTP: &http.Client{Timeout: 2 * time.Minute}, Keys: keys}
 }
