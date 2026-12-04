@@ -187,7 +187,29 @@ molt registry sign registry -key mykey.key     # writes index.json.sig
 molt registry check registry                   # verifies every artifact hash
 ```
 
-`build` keeps earlier versions already in the index, so users can still install them. Executable plugins are listed in the index by hand today, with one `artifacts` entry per operating system and architecture (`os`, `arch`, `path`, `sha256`). The format is `molt.registry.v1`.
+`build` keeps earlier versions already in the index, so users can still install them. The format is `molt.registry.v1`.
+
+An executable plugin is a folder in the source directory holding `molt-plugin.toml` and its builds:
+
+```toml
+name = "docker"
+version = "0.1.0"
+description = "Docker contexts and images"
+platforms = ["windows", "linux", "darwin"]
+
+[[artifact]]
+os = "windows"
+arch = "amd64"
+file = "molt-plugin-docker-windows-amd64.exe"   # in this folder; copied into the registry
+
+[[artifact]]
+os = "darwin"
+arch = "arm64"
+url = "https://github.com/you/molt-docker/releases/download/v0.1.0/molt-plugin-docker-darwin-arm64"
+sha256 = "…"                                      # required with url
+```
+
+`build` hashes each local file, copies it to `plugins/NAME/VERSION/`, and runs the build that matches the current machine with `describe` to check its name and version agree with `molt-plugin.toml`. Builds hosted elsewhere are listed by URL with the SHA-256 you give.
 
 ## Versioning
 

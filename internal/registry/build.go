@@ -19,10 +19,12 @@ import (
 	"github.com/leoemaxie/molt/internal/plugin/declarative"
 )
 
-// BuildIndex creates a registry in outDir from the declarative plugin files
-// (*.toml) in srcDir. Files are copied to <name>/<version>/<name>.toml so old
-// versions stay installable. Existing index entries are kept, which lets a
-// maintainer add a release without losing history.
+// BuildIndex creates a registry in outDir from srcDir. Each declarative
+// plugin file (*.toml) and each executable plugin folder (a folder holding
+// ExecManifestFile) becomes an index entry. Files are copied to
+// plugins/<name>/<version>/ so old versions stay installable. Existing index
+// entries are kept, which lets a maintainer add a release without losing
+// history.
 func BuildIndex(srcDir, outDir, name string) (*Index, error) {
 	idx := &Index{Schema: IndexSchema, Name: name}
 
@@ -41,7 +43,21 @@ func BuildIndex(srcDir, outDir, name string) (*Index, error) {
 	}
 
 	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".toml" {
+		if e.IsDir() {
+			entry, ok, err := buildExec(filepath.Join(srcDir, e.Name()), outDir)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", e.Name(), err)
+			}
+
+			if ok {
+				idx.Plugins = slices.DeleteFunc(idx.Plugins, func(o Plugin) bool { return o.Name == entry.Name && o.Version == entry.Version })
+				idx.Plugins = append(idx.Plugins, entry)
+			}
+
+			continue
+		}
+
+		if filepath.Ext(e.Name()) != ".toml" {
 			continue
 		}
 
