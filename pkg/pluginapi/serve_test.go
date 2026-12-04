@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package pluginapi_test
 
 import (
@@ -23,12 +30,16 @@ func (hello) Collect(_ context.Context, req pluginapi.Request) ([]manifest.Item,
 
 func run(t *testing.T, method, body string) (pluginapi.Response, int) {
 	t.Helper()
+
 	var out bytes.Buffer
+
 	code := pluginapi.Run(context.Background(), []string{method}, strings.NewReader(body), &out, hello{})
+
 	var resp pluginapi.Response
 	if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
 		t.Fatalf("invalid JSON %q: %v", out.String(), err)
 	}
+
 	return resp, code
 }
 
@@ -37,6 +48,7 @@ func TestDescribeListsCapabilities(t *testing.T) {
 	if code != 0 || resp.Info == nil {
 		t.Fatalf("code %d, resp %+v", code, resp)
 	}
+
 	if resp.Info.API != pluginapi.APIVersion || !resp.Info.Has(pluginapi.CapCollect) || resp.Info.Has(pluginapi.CapPlan) {
 		t.Errorf("info: %+v", resp.Info)
 	}
@@ -53,13 +65,14 @@ func TestUnsupportedAndWrongAPI(t *testing.T) {
 	if resp, code := run(t, "plan", `{}`); code == 0 || resp.Error == "" {
 		t.Error("plan should be unsupported")
 	}
+
 	if resp, code := run(t, "collect", `{"api":7}`); code == 0 || !strings.Contains(resp.Error, "API") {
 		t.Errorf("wrong API should fail, got %+v", resp)
 	}
 }
 
 func TestSeverityRank(t *testing.T) {
-	if !(pluginapi.SeverityError.Rank() > pluginapi.SeverityWarning.Rank() && pluginapi.SeverityWarning.Rank() > pluginapi.SeverityInfo.Rank()) {
+	if pluginapi.SeverityError.Rank() <= pluginapi.SeverityWarning.Rank() || pluginapi.SeverityWarning.Rank() <= pluginapi.SeverityInfo.Rank() {
 		t.Fatal("severity order")
 	}
 }

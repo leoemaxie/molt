@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package secrets finds credentials in text so Molt never copies them into a
 // bundle. Matches are reported masked; the secret itself is never returned.
 package secrets
@@ -49,11 +56,14 @@ var rules = []rule{
 // skipped, since generated files rarely hold hand written credentials.
 func Scan(data []byte) []Match {
 	var out []Match
+
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 64*1024)
+
 	line := 0
 	for sc.Scan() {
 		line++
+
 		text := sc.Text()
 		for _, r := range rules {
 			for _, m := range r.re.FindAllStringSubmatch(text, -1) {
@@ -61,10 +71,12 @@ func Scan(data []byte) []Match {
 				if r.entropy > 0 && (Entropy(secret) < r.entropy || looksLikePlaceholder(secret)) {
 					continue
 				}
+
 				out = append(out, Match{Rule: r.name, Line: line, Masked: Mask(secret)})
 			}
 		}
 	}
+
 	return out
 }
 
@@ -77,6 +89,7 @@ func LooksSecret(name, value string) bool {
 			return true
 		}
 	}
+
 	return len(Scan([]byte(value))) > 0
 }
 
@@ -85,6 +98,7 @@ func Mask(s string) string {
 	if len(s) <= 4 {
 		return "****"
 	}
+
 	return fmt.Sprintf("%s... (%d chars)", s[:4], len(s))
 }
 
@@ -93,16 +107,21 @@ func Entropy(s string) float64 {
 	if s == "" {
 		return 0
 	}
+
 	counts := make(map[rune]int)
 	for _, r := range s {
 		counts[r]++
 	}
+
 	n := float64(len([]rune(s)))
+
 	var h float64
+
 	for _, c := range counts {
 		p := float64(c) / n
 		h -= p * math.Log2(p)
 	}
+
 	return h
 }
 
@@ -113,5 +132,6 @@ func looksLikePlaceholder(s string) bool {
 			return true
 		}
 	}
+
 	return false
 }

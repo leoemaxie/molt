@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package execplugin adapts an executable plugin (any language, JSON over
 // standard input and output) to the core plugin interfaces.
 package execplugin
@@ -31,19 +38,25 @@ type Plugin struct {
 // Load starts the plugin with "describe" and validates its metadata.
 func Load(ctx context.Context, path string) (*Plugin, error) {
 	p := &Plugin{path: path, Timeout: 2 * time.Minute}
+
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+
 	resp, err := p.call(ctx, pluginapi.Request{API: pluginapi.APIVersion, Method: pluginapi.MethodDescribe})
 	if err != nil {
 		return nil, fmt.Errorf("%s: describe: %w", path, err)
 	}
+
 	if resp.Info == nil {
 		return nil, fmt.Errorf("%s: describe returned no info", path)
 	}
+
 	if err := plugin.ValidateInfo(*resp.Info); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+
 	p.info = *resp.Info
+
 	return p, nil
 }
 
@@ -67,6 +80,7 @@ func (p *Plugin) Detect(ctx context.Context, env *plugin.Env) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+
 	return resp.Detected != nil && *resp.Detected, nil
 }
 
@@ -78,10 +92,12 @@ func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item,
 	if err != nil {
 		return nil, err
 	}
+
 	for i := range resp.Items {
 		resp.Items[i].Plugin = p.info.Name
 		resp.Items[i].Artifact = nil
 	}
+
 	return resp.Items, nil
 }
 
@@ -89,10 +105,12 @@ func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item,
 func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	req := request(env, pluginapi.MethodPlan)
 	req.Items = items
+
 	resp, err := p.call(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+
 	for i := range resp.Actions {
 		resp.Actions[i].Plugin = p.info.Name
 		if resp.Actions[i].Type == pluginapi.ActionCopy {
@@ -101,6 +119,7 @@ func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Ite
 			resp.Actions[i].Reason = "executable plugins cannot copy files in API 1"
 		}
 	}
+
 	return resp.Actions, nil
 }
 
@@ -108,29 +127,39 @@ func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Ite
 func (p *Plugin) Doctor(ctx context.Context, env *plugin.Env, m *manifest.Manifest) ([]pluginapi.Finding, error) {
 	req := request(env, pluginapi.MethodDoctor)
 	req.Manifest = m
+
 	resp, err := p.call(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+
 	for i := range resp.Findings {
 		resp.Findings[i].Plugin = p.info.Name
 	}
+
 	return resp.Findings, nil
 }
 
 func (p *Plugin) call(ctx context.Context, req pluginapi.Request) (pluginapi.Response, error) {
 	var resp pluginapi.Response
+
 	if p.Timeout > 0 {
 		var cancel context.CancelFunc
+
 		ctx, cancel = context.WithTimeout(ctx, p.Timeout)
 		defer cancel()
 	}
+
 	body, err := json.Marshal(req)
 	if err != nil {
 		return resp, err
 	}
-	var stdout limitedBuffer
-	var stderr bytes.Buffer
+
+	var (
+		stdout limitedBuffer
+		stderr bytes.Buffer
+	)
+
 	stdout.limit = maxOutput
 	cmd := exec.CommandContext(ctx, p.path, req.Method)
 	cmd.Stdin = bytes.NewReader(body)
@@ -138,24 +167,31 @@ func (p *Plugin) call(ctx context.Context, req pluginapi.Request) (pluginapi.Res
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = 5 * time.Second
 	runErr := cmd.Run()
+
 	if stdout.overflow {
 		return resp, errors.New("response larger than 32 MiB")
 	}
+
 	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
 		if runErr != nil {
 			return resp, fmt.Errorf("%w: %s", runErr, strings.TrimSpace(stderr.String()))
 		}
+
 		return resp, fmt.Errorf("invalid response: %w", err)
 	}
+
 	if resp.Error != "" {
 		return resp, errors.New(resp.Error)
 	}
+
 	if runErr != nil {
 		return resp, runErr
 	}
+
 	if resp.API != pluginapi.APIVersion {
 		return resp, fmt.Errorf("plugin answered with API %d, want %d", resp.API, pluginapi.APIVersion)
 	}
+
 	return resp, nil
 }
 
@@ -168,7 +204,9 @@ type limitedBuffer struct {
 func (b *limitedBuffer) Write(p []byte) (int, error) {
 	if b.Len()+len(p) > b.limit {
 		b.overflow = true
+
 		return 0, io.ErrShortWrite
 	}
+
 	return b.Buffer.Write(p)
 }

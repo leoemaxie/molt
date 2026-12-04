@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package doctor
 
 import (
@@ -27,12 +34,15 @@ func (EOLRule) ID() string { return "eol" }
 // Check implements Rule.
 func (EOLRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 	now := in.Env.Time()
+
 	var out []pluginapi.Finding
+
 	check := func(product, version, subject, itemID, location string) {
 		st := eol.Lookup(product, version)
 		if !st.Known {
 			return
 		}
+
 		date := st.EOL.Format(time.DateOnly)
 		switch {
 		case st.Ended(now):
@@ -50,6 +60,7 @@ func (EOLRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			})
 		}
 	}
+
 	for _, it := range in.Manifest.Items {
 		switch it.Kind {
 		case manifest.KindRuntime:
@@ -57,6 +68,7 @@ func (EOLRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			if product == "" {
 				product = it.Name
 			}
+
 			check(product, it.Version, it.Name+" "+it.Version, it.ID, "")
 		case manifest.KindRepo:
 			for k, v := range it.Attrs {
@@ -66,6 +78,7 @@ func (EOLRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			}
 		}
 	}
+
 	return out
 }
 
@@ -80,13 +93,19 @@ func (PathRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 	if !in.Live {
 		return nil
 	}
+
 	entries, err := in.Env.Platform.PathEntries()
 	if err != nil {
 		return nil
 	}
+
 	goos := in.Env.Platform.OS()
-	var out []pluginapi.Finding
-	var seen []string
+
+	var (
+		out  []pluginapi.Finding
+		seen []string
+	)
+
 	for _, e := range entries {
 		dir := e.Expanded
 		if slices.ContainsFunc(seen, func(s string) bool { return platform.SamePath(goos, s, dir) }) {
@@ -95,8 +114,10 @@ func (PathRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 				Title: fmt.Sprintf("%s appears on PATH more than once (%s)", e.Dir, e.Scope),
 				Fix:   "Remove the duplicate entry.",
 			})
+
 			continue
 		}
+
 		seen = append(seen, dir)
 		if !fsutil.IsDir(dir) {
 			out = append(out, pluginapi.Finding{
@@ -107,6 +128,7 @@ func (PathRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			})
 		}
 	}
+
 	return out
 }
 
@@ -124,29 +146,38 @@ func (ShadowRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 	if !in.Live {
 		return nil
 	}
+
 	entries, err := in.Env.Platform.PathEntries()
 	if err != nil {
 		return nil
 	}
+
 	var out []pluginapi.Finding
+
 	for _, tool := range shadowTools {
 		var hits []string
+
 		for _, e := range entries {
 			for _, name := range in.Env.Platform.Executables(tool) {
 				p := filepath.Join(e.Expanded, name)
+
 				fi, err := os.Stat(p)
 				if err != nil || fi.IsDir() || isWindowsAppAlias(p) {
 					continue
 				}
+
 				if real, err := filepath.EvalSymlinks(p); err == nil {
 					p = real
 				}
+
 				if !slices.Contains(hits, p) {
 					hits = append(hits, p)
 				}
+
 				break
 			}
 		}
+
 		if len(hits) > 1 {
 			out = append(out, pluginapi.Finding{
 				Severity: pluginapi.SeverityInfo, Location: hits[0],
@@ -156,6 +187,7 @@ func (ShadowRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			})
 		}
 	}
+
 	return out
 }
 
@@ -173,11 +205,14 @@ func (StaleRule) ID() string { return "stale" }
 // Check implements Rule.
 func (r StaleRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 	now := in.Env.Time()
+
 	var out []pluginapi.Finding
+
 	for _, it := range in.Manifest.Items {
 		if !it.Include || it.LastUsed == nil || now.Sub(*it.LastUsed) < r.MaxAge {
 			continue
 		}
+
 		months := int(now.Sub(*it.LastUsed).Hours() / 24 / 30)
 		out = append(out, pluginapi.Finding{
 			Severity: pluginapi.SeverityInfo, ItemID: it.ID, Location: it.Attrs["path"],
@@ -185,6 +220,7 @@ func (r StaleRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			Fix:   "Set include = false in the manifest to leave it behind.",
 		})
 	}
+
 	return out
 }
 
@@ -198,6 +234,7 @@ func (SecretsRule) ID() string { return "secrets" }
 // Check implements Rule.
 func (SecretsRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 	var out []pluginapi.Finding
+
 	for _, it := range in.Manifest.Items {
 		if it.Kind == manifest.KindSecret && it.Include {
 			out = append(out, pluginapi.Finding{
@@ -206,13 +243,16 @@ func (SecretsRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 				Fix:   "Copy it over a secure channel, or better, regenerate it on the new machine.",
 			})
 		}
+
 		if it.Artifact == nil || it.Artifact.Path == "" || in.Env.BundleDir == "" {
 			continue
 		}
+
 		data, err := os.ReadFile(in.Env.BundlePath(it.Artifact.Path))
 		if err != nil {
 			continue
 		}
+
 		if ms := secrets.Scan(data); len(ms) > 0 {
 			out = append(out, pluginapi.Finding{
 				Severity: pluginapi.SeverityError, ItemID: it.ID, Location: it.Artifact.Path,
@@ -222,5 +262,6 @@ func (SecretsRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 			})
 		}
 	}
+
 	return out
 }

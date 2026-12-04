@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package conformance
 
 import (
@@ -18,24 +25,30 @@ func TestBundledPlugins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	entries, err := fs.ReadDir(plugins.Bundled, ".")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, e := range entries {
 		data, err := fs.ReadFile(plugins.Bundled, e.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		p, err := declarative.Parse(data)
 		if err != nil {
 			t.Fatalf("%s: %v", e.Name(), err)
 		}
+
 		name := p.Info().Name
+
 		fx := For(fixtures, name)
 		if len(fx) == 0 {
 			t.Errorf("plugin %s has no fixture in plugins/fixtures", name)
 		}
+
 		for _, f := range fx {
 			t.Run(name+"/"+f.Name, func(t *testing.T) {
 				res := Run(context.Background(), p, f)
@@ -63,6 +76,7 @@ pattern = 'v(?P<version>\d+)'
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	fx, err := Parse([]byte(`plugin = "demo"
 name = "wrong expectations"
 [[command]]
@@ -80,7 +94,9 @@ id = "runtime:demo:missing"
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	res := Run(context.Background(), p, fx)
+
 	joined := strings.Join(res.Problems, "\n")
 	for _, want := range []string{"detected = true, want false", `version = "7", want "8"`, "missing item runtime:demo:missing"} {
 		if !strings.Contains(joined, want) {
@@ -93,6 +109,7 @@ func TestParseRejectsUnknownKeys(t *testing.T) {
 	if _, err := Parse([]byte("plugin = \"x\"\nbogus = 1\n")); err == nil {
 		t.Fatal("unknown key accepted")
 	}
+
 	if _, err := Parse([]byte("name = \"x\"\n")); err == nil {
 		t.Fatal("missing plugin accepted")
 	}

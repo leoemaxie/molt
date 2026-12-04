@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package platform
 
 import (
@@ -46,10 +53,13 @@ func (f *Fake) SetUserEnv(v EnvVar) error {
 	for i := range f.Env {
 		if strings.EqualFold(f.Env[i].Name, v.Name) {
 			f.Env[i] = v
+
 			return nil
 		}
 	}
+
 	f.Env = append(f.Env, v)
+
 	return nil
 }
 
@@ -59,11 +69,14 @@ func (f *Fake) AddUserPath(dir string) error {
 			return nil
 		}
 	}
+
 	f.Path = append(f.Path, PathEntry{Dir: dir, Expanded: dir, Scope: "user"})
+
 	return nil
 }
 
 func (f *Fake) Bootstrap(command string) ([]pluginapi.Action, bool) {
 	a, ok := f.Boot[command]
+
 	return a, ok
 }

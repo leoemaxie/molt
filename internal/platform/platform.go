@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package platform is the operating system adapter layer. The core never
 // asks "is this Windows?"; it asks the Platform. Adding an operating system
 // means adding one implementation of this interface.
@@ -84,6 +91,7 @@ func (base) Home() string {
 	if err != nil {
 		return "."
 	}
+
 	return h
 }
 
@@ -92,6 +100,7 @@ func (b base) ConfigDir() string {
 	if err != nil {
 		return filepath.Join(b.Home(), ".config")
 	}
+
 	return d
 }
 
@@ -99,11 +108,13 @@ func (b base) ConfigDir() string {
 // entries.
 func SplitPath(v string) []string {
 	var out []string
+
 	for _, p := range filepath.SplitList(v) {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
 	}
+
 	return out
 }
 
@@ -111,9 +122,11 @@ func SplitPath(v string) []string {
 // on Windows and macOS, ignoring trailing separators.
 func SamePath(goos, a, b string) bool {
 	a = strings.TrimRight(filepath.Clean(a), `\/`)
+
 	b = strings.TrimRight(filepath.Clean(b), `\/`)
 	if goos == "windows" || goos == "darwin" {
 		return strings.EqualFold(a, b)
 	}
+
 	return a == b
 }

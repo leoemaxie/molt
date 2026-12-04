@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Command molt-gui runs the Molt interface in a native window. It is a thin
 // shell over the same pages and engine as "molt gui", hosted in a WebView
 // (WebView2 on Windows) through Wails. It is a separate Go module so that the

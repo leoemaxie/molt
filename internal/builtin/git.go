@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -32,20 +39,27 @@ func readGitConfig(ctx context.Context, env *plugin.Env) (map[string][]string, [
 		if len(res.Stdout) == 0 {
 			return map[string][]string{}, nil, nil
 		}
+
 		return nil, nil, err
 	}
+
 	values := map[string][]string{}
+
 	var order []string
+
 	for _, line := range strings.Split(strings.ReplaceAll(string(res.Stdout), "\r\n", "\n"), "\n") {
 		key, value, ok := strings.Cut(line, "=")
 		if !ok || key == "" {
 			continue
 		}
+
 		if _, seen := values[key]; !seen {
 			order = append(order, key)
 		}
+
 		values[key] = append(values[key], value)
 	}
+
 	return values, order, nil
 }
 
@@ -55,27 +69,35 @@ func (Git) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, error
 	if err != nil {
 		return nil, err
 	}
+
 	home := env.Home()
+
 	var items []manifest.Item
+
 	for _, key := range order {
 		vals := values[key]
 		if slices.ContainsFunc(vals, func(v string) bool { return secrets.LooksSecret(key, v) }) {
 			items = append(items, secretItem("git", "git config "+key, "", "Looks like a credential, so Molt did not record it. Set it yourself."))
 			items[len(items)-1].ID = manifest.ItemID(manifest.KindSecret, "git", key)
+
 			continue
 		}
+
 		for i, v := range vals {
 			vals[i] = portableGitValue(v, home)
 		}
+
 		attrs := map[string]string{"key": key, "value": strings.Join(vals, "\n")}
 		if len(vals) > 1 {
 			attrs["multi"] = "true"
 		}
+
 		items = append(items, manifest.Item{
 			ID: manifest.ItemID(manifest.KindConfig, "git", key), Kind: manifest.KindConfig,
 			Name: key, Plugin: "git", Include: true, Attrs: attrs,
 		})
 	}
+
 	return items, nil
 }
 
@@ -83,10 +105,12 @@ func (Git) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, error
 // which Git expands for path settings such as core.excludesFile.
 func portableGitValue(v, home string) string {
 	h := strings.ReplaceAll(home, `\`, "/")
+
 	nv := strings.ReplaceAll(v, `\`, "/")
 	if h != "" && len(nv) > len(h) && strings.EqualFold(nv[:len(h)], h) && nv[len(h)] == '/' {
 		return "~" + nv[len(h):]
 	}
+
 	return v
 }
 
@@ -94,35 +118,46 @@ func portableGitValue(v, home string) string {
 // with --add, so existing values on the new machine are kept.
 func (Git) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	current := map[string][]string{}
+
 	if env.Has("git") {
 		if v, _, err := readGitConfig(ctx, env); err == nil {
 			current = v
 		}
 	}
+
 	var out []pluginapi.Action
+
 	for _, it := range items {
 		if it.Kind == manifest.KindSecret {
 			out = append(out, secretAction(env, "git", it))
+
 			continue
 		}
+
 		key := it.Attrs["key"]
+
 		vals := strings.Split(it.Attrs["value"], "\n")
 		if it.Attrs["multi"] != "true" {
 			a := gitAction(it, key, vals[0], false)
 			if cur := current[key]; len(cur) == 1 && cur[0] == vals[0] {
 				a.Status, a.Reason = pluginapi.StatusSatisfied, "already set"
 			}
+
 			out = append(out, a)
+
 			continue
 		}
+
 		for _, v := range vals {
 			a := gitAction(it, key, v, true)
 			if slices.Contains(current[key], v) {
 				a.Status, a.Reason = pluginapi.StatusSatisfied, "already set"
 			}
+
 			out = append(out, a)
 		}
 	}
+
 	return out, nil
 }
 
@@ -131,7 +166,9 @@ func gitAction(it manifest.Item, key, value string, add bool) pluginapi.Action {
 	if add {
 		cmd = append(cmd, "--add")
 	}
+
 	cmd = append(cmd, key, value)
+
 	return pluginapi.Action{
 		Plugin: "git", ItemID: it.ID, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending,
 		Description: fmt.Sprintf("Set git %s = %s", key, value),

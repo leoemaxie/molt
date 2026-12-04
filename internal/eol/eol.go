@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package eol answers whether a runtime version still receives updates. It
 // ships with a bundled snapshot of endoflife.date data so doctor works
 // offline.
@@ -59,10 +66,12 @@ func (s Status) EndsWithin(now time.Time, d time.Duration) bool {
 // Product resolves a runtime name (node, python3, golang) to a product key.
 func Product(name string) string {
 	load()
+
 	n := strings.ToLower(name)
 	if p, ok := data.Aliases[n]; ok {
 		return p
 	}
+
 	return n
 }
 
@@ -71,30 +80,37 @@ func Product(name string) string {
 // matches Python "3.10" and not "3.1".
 func Lookup(product, version string) Status {
 	load()
+
 	product = Product(product)
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	st := Status{Product: product}
 	best := ""
+
 	var match Cycle
+
 	for _, c := range data.Products[product] {
 		if (version == c.Cycle || strings.HasPrefix(version, c.Cycle+".")) && len(c.Cycle) > len(best) {
 			best, match = c.Cycle, c
 		}
 	}
+
 	if best == "" {
 		return st
 	}
+
 	st.Cycle, st.Known = match.Cycle, true
 	if match.EOL != "" {
 		if t, err := time.Parse(time.DateOnly, match.EOL); err == nil {
 			st.EOL = t
 		}
 	}
+
 	return st
 }
 
 // Snapshot returns the date the bundled data was taken.
 func Snapshot() string {
 	load()
+
 	return data.Snapshot
 }

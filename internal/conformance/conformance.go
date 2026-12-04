@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package conformance is the plugin test kit. A fixture describes a fake
 // machine (files, command output, operating system) and what a plugin must
 // do on it. The same fixtures run in "go test" for the bundled plugins and
@@ -80,17 +87,22 @@ type PlanCase struct {
 // Parse decodes a fixture and rejects unknown keys.
 func Parse(data []byte) (Fixture, error) {
 	var f Fixture
+
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(&f); err != nil {
 		return f, err
 	}
+
 	if f.Plugin == "" {
 		return f, fmt.Errorf("fixture has no plugin name")
 	}
+
 	if f.OS == "" {
 		f.OS = "windows"
 	}
+
 	return f, nil
 }
 
@@ -100,24 +112,31 @@ func LoadDir(fsys fs.FS, dir string) ([]Fixture, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	var out []Fixture
+
 	for _, e := range entries {
 		if e.IsDir() || filepath.Ext(e.Name()) != ".toml" {
 			continue
 		}
+
 		data, err := fs.ReadFile(fsys, path.Join(dir, e.Name()))
 		if err != nil {
 			return nil, err
 		}
+
 		f, err := Parse(data)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.Name(), err)
 		}
+
 		if f.Name == "" {
 			f.Name = strings.TrimSuffix(e.Name(), ".toml")
 		}
+
 		out = append(out, f)
 	}
+
 	return out, nil
 }
 
@@ -140,18 +159,24 @@ func (r Result) Passed() bool { return len(r.Problems) == 0 }
 func Run(ctx context.Context, p plugin.Plugin, f Fixture) Result {
 	res := Result{Fixture: f.Name}
 	add := func(format string, a ...any) { res.Problems = append(res.Problems, fmt.Sprintf(format, a...)) }
+
 	info := p.Info()
 	if err := plugin.ValidateInfo(info); err != nil {
 		add("%v", err)
+
 		return res
 	}
+
 	if f.Plugin != info.Name {
 		add("fixture is for plugin %q, not %q", f.Plugin, info.Name)
+
 		return res
 	}
+
 	env, cleanup, err := buildEnv(f)
 	if err != nil {
 		add("fixture setup: %v", err)
+
 		return res
 	}
 	defer cleanup()
@@ -163,6 +188,7 @@ func Run(ctx context.Context, p plugin.Plugin, f Fixture) Result {
 			add("detect: %v", err)
 		}
 	}
+
 	if f.Expect.Detected != nil && *f.Expect.Detected != detected {
 		add("detected = %v, want %v", detected, *f.Expect.Detected)
 	}
@@ -173,8 +199,10 @@ func Run(ctx context.Context, p plugin.Plugin, f Fixture) Result {
 		if err != nil {
 			add("collect: %v", err)
 		}
+
 		checkItems(info.Name, items, add)
 	}
+
 	checkExpected(f.Expect, items, add)
 
 	if len(f.Expect.Shares) > 0 {
@@ -186,6 +214,7 @@ func Run(ctx context.Context, p plugin.Plugin, f Fixture) Result {
 			if err != nil {
 				add("shares: %v", err)
 			}
+
 			for _, w := range f.Expect.Shares {
 				i := slices.IndexFunc(specs, func(s pluginapi.ShareSpec) bool { return s.Name == w.Name })
 				switch {
@@ -206,6 +235,7 @@ func Run(ctx context.Context, p plugin.Plugin, f Fixture) Result {
 			checkPlans(ctx, pl, f, info.Name, add)
 		}
 	}
+
 	return res
 }
 
@@ -214,30 +244,41 @@ func buildEnv(f Fixture) (*plugin.Env, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
 	cleanup := func() { _ = os.RemoveAll(root) }
 	home := filepath.Join(root, "home")
+
 	for rel, content := range f.Files {
 		rel = strings.TrimPrefix(strings.TrimPrefix(rel, "~/"), "~\\")
+
 		path := filepath.Join(home, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			cleanup()
+
 			return nil, nil, err
 		}
+
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			cleanup()
+
 			return nil, nil, err
 		}
 	}
+
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		cleanup()
+
 		return nil, nil, err
 	}
+
 	rn := runner.NewFake()
+
 	for _, c := range f.Commands {
 		name, _, _ := strings.Cut(c.Line, " ")
 		rn.Paths[name] = "/fake/bin/" + name
 		rn.Commands[c.Line] = runner.Result{Stdout: []byte(c.Stdout), Stderr: []byte(c.Stderr), ExitCode: c.Exit}
 	}
+
 	return &plugin.Env{
 		Platform:  platform.NewFake(f.OS, home),
 		Runner:    rn,
@@ -253,11 +294,14 @@ func checkItems(name string, items []manifest.Item, add func(string, ...any)) {
 		if it.Plugin != name {
 			add("item %s names plugin %q, want %q", it.ID, it.Plugin, name)
 		}
+
 		if !strings.HasPrefix(it.ID, string(it.Kind)+":"+name+":") {
 			add("item id %s should start with %s:%s:", it.ID, it.Kind, name)
 		}
 	}
+
 	m := manifest.New(manifest.Machine{OS: "windows", Arch: "amd64"})
+
 	m.Items = items
 	if err := m.Validate(); err != nil {
 		add("items do not form a valid manifest: %v", err)
@@ -269,9 +313,11 @@ func checkExpected(e Expect, items []manifest.Item, add func(string, ...any)) {
 	for _, it := range items {
 		got[it.ID] = it
 	}
+
 	want := map[string]bool{}
 	for _, w := range e.Items {
 		want[w.ID] = true
+
 		it, ok := got[w.ID]
 		switch {
 		case !ok:
@@ -282,6 +328,7 @@ func checkExpected(e Expect, items []manifest.Item, add func(string, ...any)) {
 			add("item %s source = %q, want %q", w.ID, it.Source, w.Source)
 		}
 	}
+
 	if e.Exact {
 		for id := range got {
 			if !want[id] {
@@ -295,27 +342,38 @@ func checkPlans(ctx context.Context, pl plugin.Planner, f Fixture, name string, 
 	for _, pc := range f.Plans {
 		// Plan against an empty machine so the item is never "already installed".
 		empty := Fixture{Plugin: f.Plugin, OS: f.OS}
+
 		env, cleanup, err := buildEnv(empty)
 		if err != nil {
 			add("plan %s: %v", pc.Name, err)
+
 			continue
 		}
+
 		it := manifest.Item{ID: manifest.ItemID(pc.Kind, name, pc.Name), Kind: pc.Kind, Name: pc.Name, Version: pc.Version, Plugin: name, Include: true}
 		actions, err := pl.Plan(ctx, env, []manifest.Item{it})
+
 		cleanup()
+
 		if err != nil {
 			add("plan %s: %v", pc.Name, err)
+
 			continue
 		}
+
 		if len(actions) != 1 {
 			add("plan %s: got %d actions, want 1", pc.Name, len(actions))
+
 			continue
 		}
+
 		a := actions[0]
+
 		wantType := pc.Type
 		if wantType == "" {
 			wantType = string(pluginapi.ActionExec)
 		}
+
 		switch {
 		case a.Plugin != name:
 			add("plan %s: action names plugin %q", pc.Name, a.Plugin)

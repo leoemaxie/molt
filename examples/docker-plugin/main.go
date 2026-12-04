@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Command molt-plugin-docker is an example executable plugin. It lists
 // Docker images on the old machine and pulls them on the new one.
 //
@@ -37,29 +44,37 @@ func (docker) Info() pluginapi.Info {
 
 func (docker) Detect(context.Context, pluginapi.Request) (bool, error) {
 	_, err := exec.LookPath("docker")
+
 	return err == nil, nil
 }
 
 func images(ctx context.Context) (map[string]bool, []string, error) {
 	out, err := exec.CommandContext(ctx, "docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}").Output()
+
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
 		return nil, nil, fmt.Errorf("docker image ls: %s", strings.TrimSpace(string(ee.Stderr)))
 	}
+
 	if err != nil {
 		return nil, nil, err
 	}
+
 	set := map[string]bool{}
+
 	var order []string
+
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {
 		ref := strings.TrimSpace(sc.Text())
 		if ref == "" || strings.Contains(ref, "<none>") || set[ref] {
 			continue
 		}
+
 		set[ref] = true
 		order = append(order, ref)
 	}
+
 	return set, order, sc.Err()
 }
 
@@ -68,6 +83,7 @@ func (docker) Collect(ctx context.Context, _ pluginapi.Request) ([]manifest.Item
 	if err != nil {
 		return nil, err
 	}
+
 	items := make([]manifest.Item, 0, len(refs))
 	for _, ref := range refs {
 		items = append(items, manifest.Item{
@@ -77,12 +93,14 @@ func (docker) Collect(ctx context.Context, _ pluginapi.Request) ([]manifest.Item
 			Include: false, Note: "Set include = true to pull this image on the new machine.",
 		})
 	}
+
 	return items, nil
 }
 
 // Plan proposes actions only. Molt runs them after the user approves.
 func (docker) Plan(ctx context.Context, req pluginapi.Request) ([]pluginapi.Action, error) {
 	have, _, _ := images(ctx)
+
 	out := make([]pluginapi.Action, 0, len(req.Items))
 	for _, it := range req.Items {
 		a := pluginapi.Action{
@@ -94,8 +112,10 @@ func (docker) Plan(ctx context.Context, req pluginapi.Request) ([]pluginapi.Acti
 		if have[it.Name] {
 			a.Status, a.Reason = pluginapi.StatusSatisfied, "image already present"
 		}
+
 		out = append(out, a)
 	}
+
 	return out, nil
 }
 

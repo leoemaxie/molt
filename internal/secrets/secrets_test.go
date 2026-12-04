@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package secrets
 
 import (
@@ -19,9 +26,11 @@ func TestScanFinds(t *testing.T) {
 			if len(ms) == 0 {
 				t.Fatalf("no match in %q", text)
 			}
+
 			if ms[0].Line != 2 {
 				t.Errorf("line = %d", ms[0].Line)
 			}
+
 			if strings.Contains(ms[0].Masked, text[len(text)-6:]) {
 				t.Errorf("mask leaked the secret: %s", ms[0].Masked)
 			}

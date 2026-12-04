@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package cli
 
 import (
@@ -45,57 +52,75 @@ func serveCommand() command {
 			port := fs.Int("port", 0, "port to listen on (default: any free port)")
 			only := fs.String("shares", "", "comma separated share names to offer (default: all)")
 			noBundle := fs.Bool("no-bundle", false, "do not offer the bundle itself, only the cache folders")
+
 			return func(ctx context.Context, a *app, args []string) error {
 				if len(args) > 0 {
 					return usagef("serve takes no arguments")
 				}
+
 				_, path := resolveBundle(*bundle)
+
 				m, err := manifest.Load(path)
 				if err != nil {
 					return fmt.Errorf("read bundle: %w (run \"molt scan\" first)", err)
 				}
+
 				home, err := os.UserHomeDir()
 				if err != nil {
 					return err
 				}
+
 				shares := peer.SharesFromManifest(m, home, splitList(*only))
 				bundleDir, _ := resolveBundle(*bundle)
+
 				if len(shares) == 0 && *noBundle {
 					return errors.New("nothing to offer: the bundle has no folders, or -shares matched none")
 				}
+
 				host, _ := os.Hostname()
+
 				srv, err := peer.NewServer(peer.ServerOptions{Name: host, Version: version.String(), Shares: shares, Bundle: offerBundle(bundleDir, *noBundle), DiscoveryPort: peer.DiscoveryPort, Log: a.log})
 				if err != nil {
 					return err
 				}
+
 				ln, err := net.Listen("tcp", fmt.Sprintf(":%d", *port))
 				if err != nil {
 					return err
 				}
 				defer ln.Close()
+
 				p := ln.Addr().(*net.TCPAddr).Port
+
 				d := serveData{Port: p, Code: srv.Code()}
 				for _, ip := range peer.LANAddresses() {
 					d.Addresses = append(d.Addresses, net.JoinHostPort(ip, fmt.Sprint(p)))
 				}
+
 				for _, s := range m.Shares {
 					if slices.ContainsFunc(shares, func(x peer.Share) bool { return x.Name == s.Name }) {
 						d.Shares = append(d.Shares, serveShare{Name: s.Name, Path: s.Path, Files: s.Files, Bytes: s.Bytes})
 					}
 				}
+
 				if a.g.json {
 					a.emitJSON("molt.serve.v1", d, nil)
 				} else {
 					fmt.Fprintf(a.stdout, "%s\n", a.style.Bold("Sharing the bundle and "+fmt.Sprint(len(shares))+" folders on this network"))
+
 					for _, s := range d.Shares {
 						fmt.Fprintf(a.stdout, "  %-18s %s  (%d files, %s)\n", s.Name, s.Path, s.Files, humanBytes(s.Bytes))
 					}
+
 					fmt.Fprintf(a.stdout, "\nOn the new computer, run:\n")
+
 					if len(d.Addresses) == 0 {
 						d.Addresses = []string{fmt.Sprintf("THIS-COMPUTER:%d", p)}
 					}
+
 					fmt.Fprintf(a.stdout, "  molt pull %s\n\nIf it cannot find this computer, give the address too:\n  molt pull %s %s\n\nPairing code: %s\nIf Windows asks about the firewall, choose Private networks and Allow.\nPress Ctrl+C when it is done.\n", d.Code, d.Addresses[0], d.Code, a.style.Bold(d.Code))
 				}
+
 				return srv.Serve(ctx, ln)
 			}
 		},
@@ -106,6 +131,7 @@ func offerBundle(dir string, no bool) string {
 	if no {
 		return ""
 	}
+
 	return dir
 }
 
@@ -114,11 +140,13 @@ func humanBytes(n int64) string {
 	if n < unit {
 		return fmt.Sprintf("%d B", n)
 	}
+
 	div, exp := int64(unit), 0
 	for m := n / unit; m >= unit; m /= unit {
 		div *= unit
 		exp++
 	}
+
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
@@ -148,60 +176,80 @@ func pullCommand() command {
 			bundle := fs.String("bundle", defaultBundle, "where to put the bundle")
 			noBundle := fs.Bool("no-bundle", false, "do not fetch the bundle, only the cache folders")
 			find := fs.Bool("find", false, "only look for computers that are sharing on this network")
+
 			return func(ctx context.Context, a *app, args []string) error {
 				if *find {
 					found, err := peer.Discover(ctx, peer.DiscoverOptions{})
 					if err != nil && len(found) == 0 {
 						return err
 					}
+
 					if a.g.json {
 						a.emitJSON("molt.pull.v1", pullData{Found: found}, nil)
+
 						return nil
 					}
+
 					if len(found) == 0 {
 						return errors.New(noneFound)
 					}
+
 					for _, f := range found {
 						fmt.Fprintf(a.stdout, "%-24s %s\n", f.Name, f.Addr)
 					}
+
 					return nil
 				}
+
 				addr, code, err := a.resolvePeer(ctx, args)
 				if err != nil {
 					return err
 				}
+
 				c, err := peer.Dial(addr, code)
 				if err != nil {
 					return err
 				}
 				defer c.Close()
+
 				info, err := c.Info(ctx)
 				if err != nil {
 					return errors.New(peer.Explain(err))
 				}
+
 				out := pullData{From: info.Name, Shares: info.Shares}
 				want := splitList(*only)
+
 				if *list {
 					if a.g.json {
 						a.emitJSON("molt.pull.v1", out, nil)
+
 						return nil
 					}
+
 					fmt.Fprintf(a.stdout, "%s offers:\n", info.Name)
+
 					for _, s := range info.Shares {
 						where := s.Path
 						if s.Name == peer.BundleShare {
 							where = "(the bundle)"
 						}
+
 						fmt.Fprintf(a.stdout, "  %-18s %s  (%d files, %s)\n", s.Name, where, s.Files, humanBytes(s.Bytes))
 					}
+
 					return nil
 				}
+
 				home, err := os.UserHomeDir()
 				if err != nil {
 					return err
 				}
+
 				out.Shares = nil
+
 				var failed bool
+
 				for _, s := range info.Shares {
 					if s.Name == peer.BundleShare {
 						if *noBundle {
@@ -210,61 +258,79 @@ func pullCommand() command {
 					} else if len(want) > 0 && !slices.Contains(want, s.Name) {
 						continue
 					}
+
 					dest := filepath.Join(*to, s.Name)
 					if s.Name == peer.BundleShare && *to == "" {
 						dest = *bundle
 					} else if *to == "" {
 						if dest, err = peer.ShareDest(home, s.Path); err != nil {
 							fmt.Fprintf(a.stderr, "%s skipping %s: %v\n", a.style.Yellow("note:"), s.Name, err)
+
 							failed = true
+
 							continue
 						}
 					}
+
 					if !a.g.json {
 						fmt.Fprintf(a.stderr, "%s %s -> %s\n", a.style.Bold("Fetching"), s.Name, dest)
 					}
+
 					var last time.Time
+
 					res, err := peer.Pull(ctx, c, peer.PullOptions{Share: s.Name, Dest: dest, DryRun: *dry,
 						Progress: func(p peer.Progress) {
 							if a.g.json || !a.tty || time.Since(last) < 200*time.Millisecond {
 								return
 							}
+
 							last = time.Now()
+
 							fmt.Fprintf(a.stderr, "\r  %d/%d files, %s of %s   ", p.FilesDone, p.Files, humanBytes(p.BytesDone), humanBytes(p.Bytes))
 						}})
+
 					if a.tty && !a.g.json {
 						fmt.Fprint(a.stderr, "\r\033[K")
 					}
+
 					if err != nil {
 						return err
 					}
+
 					out.Results = append(out.Results, pullShareResult{PullResult: res, Dest: dest})
 					if len(res.Failures) > 0 {
 						failed = true
 					}
+
 					if !a.g.json {
 						verb := "fetched"
 						if *dry {
 							verb = "would fetch"
 						}
+
 						fmt.Fprintf(a.stdout, "  %s: %s %d files (%s), %d already here, %d failed\n",
 							s.Name, verb, res.Fetched, humanBytes(res.Bytes), res.Skipped, len(res.Failures))
+
 						for _, f := range res.Failures {
 							fmt.Fprintf(a.stderr, "    %s: %s\n", f.Path, f.Err)
 						}
 					}
 				}
+
 				if len(out.Results) == 0 && !failed {
 					return errors.New("nothing to fetch: the old computer offers no matching shares")
 				}
+
 				if a.g.json {
 					a.emitJSON("molt.pull.v1", out, nil)
 				} else if !failed && !*dry && slices.ContainsFunc(out.Results, func(r pullShareResult) bool { return r.Share == peer.BundleShare }) {
 					fmt.Fprintf(a.stdout, "\nNext: run %s to see the plan, then %s.\n", a.style.Cyan("molt plan -bundle "+*bundle), a.style.Cyan("molt apply"))
 				}
+
 				if failed {
 					return exitError{code: ExitPartial}
 				}
+
 				return nil
 			}
 		},
@@ -280,19 +346,23 @@ func (a *app) resolvePeer(ctx context.Context, args []string) (addr, code string
 	if len(args) > 0 && strings.Contains(args[0], ":") {
 		addr, args = args[0], args[1:]
 	}
+
 	code = strings.Join(args, "")
 	if code == "" {
 		if !a.tty || a.g.json {
 			return "", "", usagef("pull needs the pairing code printed by \"molt serve\"")
 		}
 	}
+
 	rd := bufio.NewReader(a.stdin)
 	if addr == "" {
 		fmt.Fprintln(a.stderr, "Looking for a computer that is sharing...")
+
 		found, derr := peer.Discover(ctx, peer.DiscoverOptions{})
 		if derr != nil && len(found) == 0 {
 			return "", "", derr
 		}
+
 		switch {
 		case len(found) == 0:
 			return "", "", errors.New(noneFound)
@@ -304,27 +374,36 @@ func (a *app) resolvePeer(ctx context.Context, args []string) (addr, code string
 			for _, f := range found {
 				fmt.Fprintf(&b, "\n  %s  %s", f.Name, f.Addr)
 			}
+
 			return "", "", usagef("more than one computer is sharing; give the address:%s", b.String())
 		default:
 			for i, f := range found {
 				fmt.Fprintf(a.stderr, "  %d. %s (%s)\n", i+1, f.Name, f.Addr)
 			}
+
 			fmt.Fprint(a.stderr, "Which one? ")
+
 			line, _ := rd.ReadString('\n')
+
 			n, perr := strconv.Atoi(strings.TrimSpace(line))
 			if perr != nil || n < 1 || n > len(found) {
 				return "", "", usagef("choose a number from the list")
 			}
+
 			addr = found[n-1].Addr
 		}
 	}
+
 	if code == "" {
 		fmt.Fprint(a.stderr, "Pairing code: ")
+
 		line, _ := rd.ReadString('\n')
+
 		code = strings.Join(strings.Fields(line), "")
 		if code == "" {
 			return "", "", usagef("no code given")
 		}
 	}
+
 	return addr, code, nil
 }

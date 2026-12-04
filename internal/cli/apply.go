@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package cli
 
 import (
@@ -30,54 +37,68 @@ func applyCommand() command {
 			yes := fs.Bool("yes", false, "approve the plan without asking (required with -json or without a terminal)")
 			dryRun := fs.Bool("dry-run", false, "go through the plan without changing anything")
 			exact := fs.Bool("exact", false, "install the versions recorded in the bundle, falling back to the latest where one is gone")
+
 			return func(ctx context.Context, a *app, args []string) error {
 				if len(args) > 0 {
 					return usagef("apply takes no arguments")
 				}
+
 				eng, plan, data, dir, err := a.loadPlan(ctx, *bundle, *only, *exact)
 				if err != nil {
 					return err
 				}
+
 				pending := plan.Counts()[pluginapi.StatusPending]
 				if !a.g.json {
 					a.printPlan(plan)
 					fmt.Fprintln(a.stdout)
 				}
+
 				if pending == 0 {
 					if a.g.json {
 						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, DryRun: *dryRun, Result: &executor.Result{}}, plan.Warnings)
 					} else {
 						fmt.Fprintln(a.stdout, a.style.Green("Nothing to do."))
 					}
+
 					return nil
 				}
+
 				if !*yes && !*dryRun {
 					if a.g.json || !a.tty {
 						return usagef("apply needs -yes when not run in an interactive terminal")
 					}
+
 					if !a.confirm(fmt.Sprintf("Run %d steps?", pending)) {
 						fmt.Fprintln(a.stdout, "Nothing changed.")
+
 						return nil
 					}
 				}
+
 				if needsAdmin(plan.Actions) && !eng.Env.Platform.IsElevated() && !a.g.json {
 					fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" some steps need administrator rights; expect a Windows prompt for each, or rerun from an elevated terminal.")
 				}
+
 				if !a.g.json {
 					eng.Observe = a.applyProgress
 				}
+
 				res, err := eng.Apply(ctx, plan, engine.ApplyOptions{DryRun: *dryRun, JournalKey: engine.JournalKeyFor(data)})
 				if err != nil {
 					return err
 				}
+
 				if a.g.json {
 					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, DryRun: *dryRun, Result: res}, plan.Warnings)
 				} else {
 					a.printApplySummary(res, plan.Counts()[pluginapi.StatusManual], *dryRun)
 				}
+
 				if res.Failed > 0 {
 					return exitError{ExitPartial}
 				}
+
 				return nil
 			}
 		},
@@ -90,16 +111,19 @@ func needsAdmin(actions []pluginapi.Action) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
 func (a *app) confirm(question string) bool {
 	fmt.Fprintf(a.stdout, "%s [y/N] ", question)
+
 	line, _ := bufio.NewReader(a.stdin).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
 		return true
 	}
+
 	return false
 }
 
@@ -107,15 +131,19 @@ func (a *app) applyProgress(ev engine.Event) {
 	if ev.Action == nil {
 		return
 	}
+
 	prefix := a.style.Dim(fmt.Sprintf("[%d/%d]", ev.Index+1, ev.Total))
 	if ev.Kind == engine.ActionStarted {
 		fmt.Fprintf(a.stdout, "%s %s ... ", prefix, ev.Action.Description)
+
 		return
 	}
+
 	r := ev.Result
 	switch r.Outcome {
 	case executor.OutcomeDone:
 		fmt.Fprintf(a.stdout, "%s %s\n", a.style.Green("done"), a.style.Dim(r.Duration.Round(100*time.Millisecond).String()))
+
 		if r.Backup != "" {
 			fmt.Fprintf(a.stdout, "      %s\n", a.style.Dim("previous file kept at "+r.Backup))
 		}
@@ -130,17 +158,23 @@ func (a *app) applyProgress(ev engine.Event) {
 
 func (a *app) printApplySummary(res *executor.Result, manual int, dryRun bool) {
 	fmt.Fprintln(a.stdout)
+
 	if dryRun {
 		fmt.Fprintf(a.stdout, "Dry run: %d steps would run. Nothing changed.\n", len(res.Actions))
+
 		return
 	}
+
 	fmt.Fprintf(a.stdout, "%s %d done, %d failed, %d already done earlier.\n", a.style.Bold("Apply:"), res.Done, res.Failed, res.Skipped)
+
 	if res.Failed > 0 {
 		fmt.Fprintf(a.stdout, "Fix the failures above and run %s again; finished steps are skipped.\n", a.style.Cyan("molt apply"))
 	}
+
 	if manual > 0 {
 		fmt.Fprintf(a.stdout, "%d steps need you; see \"Needs you\" above.\n", manual)
 	}
+
 	if res.Journal != "" {
 		fmt.Fprintln(a.stdout, a.style.Dim("Journal: "+res.Journal))
 	}

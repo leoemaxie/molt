@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -27,6 +34,7 @@ type shellFile struct {
 func shellFiles(env *plugin.Env) []shellFile {
 	home := env.Home()
 	at := func(rel ...string) string { return filepath.Join(append([]string{home}, rel...)...) }
+
 	common := []shellFile{
 		{"Starship prompt", at(".config", "starship.toml")},
 	}
@@ -38,6 +46,7 @@ func shellFiles(env *plugin.Env) []shellFile {
 			shellFile{"WSL settings", at(".wslconfig")},
 		)
 	}
+
 	return append(common,
 		shellFile{"bash profile", at(".bashrc")},
 		shellFile{"bash login profile", at(".bash_profile")},
@@ -58,28 +67,37 @@ func (Shell) Detect(_ context.Context, env *plugin.Env) (bool, error) {
 			return true, nil
 		}
 	}
+
 	return false, nil
 }
 
 // Collect implements plugin.Collector.
 func (Shell) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) {
-	var items []manifest.Item
-	var errs []error
+	var (
+		items []manifest.Item
+		errs  []error
+	)
+
 	for _, f := range shellFiles(env) {
 		if !fsutil.Exists(f.path) {
 			continue
 		}
+
 		rel, err := filepath.Rel(env.Home(), f.path)
 		if err != nil || !filepath.IsLocal(rel) {
 			rel = filepath.Base(f.path)
 		}
+
 		it, err := captureItem(env, "shell", f.display, rel, f.path)
 		if err != nil {
 			errs = append(errs, err)
+
 			continue
 		}
+
 		items = append(items, it)
 	}
+
 	return items, errors.Join(errs...)
 }
 

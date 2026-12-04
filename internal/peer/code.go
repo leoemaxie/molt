@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package peer
 
 import (
@@ -36,23 +43,28 @@ func newPIN() (string, error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
+
 	return b32.EncodeToString(b), nil
 }
 
 func fingerprint(der []byte) [fpBytes]byte {
 	sum := sha256.Sum256(der)
+
 	var fp [fpBytes]byte
 	copy(fp[:], sum[:fpBytes])
+
 	return fp
 }
 
 // formatCode builds the pairing code displayed to the user.
 func formatCode(fp [fpBytes]byte, pin string) string {
 	raw := b32.EncodeToString(fp[:]) + pin
+
 	var parts []string
 	for i := 0; i < len(raw); i += 4 {
 		parts = append(parts, raw[i:i+4])
 	}
+
 	return strings.Join(parts, "-")
 }
 
@@ -63,16 +75,20 @@ func parseCode(s string) (code, error) {
 	if len(s) != codeChars {
 		return code{}, fmt.Errorf("a pairing code has %d letters and digits, this one has %d", codeChars, len(s))
 	}
+
 	fpRaw, err := b32.DecodeString(s[:16])
 	if err != nil || len(fpRaw) != fpBytes {
 		return code{}, errors.New("the pairing code has characters it should not; letters A to Z and digits 2 to 7 only")
 	}
+
 	if _, err := b32.DecodeString(s[16:]); err != nil {
 		return code{}, errors.New("the pairing code has characters it should not; letters A to Z and digits 2 to 7 only")
 	}
+
 	var c code
 	copy(c.fp[:], fpRaw)
 	c.pin = s[16:]
+
 	return c, nil
 }
 
@@ -89,10 +105,12 @@ func pinnedTLS(want [fpBytes]byte) *tls.Config {
 			if len(cs.PeerCertificates) == 0 {
 				return errors.New("the other computer sent no certificate")
 			}
+
 			got := fingerprint(cs.PeerCertificates[0].Raw)
 			if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
 				return errors.New("this is not the computer the pairing code belongs to")
 			}
+
 			return nil
 		},
 	}

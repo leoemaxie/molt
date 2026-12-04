@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package runner runs external commands behind an interface, so plugins can
 // be tested with a fake and every command gets a deadline.
 package runner
@@ -38,9 +45,11 @@ func (e *ExitError) Error() string {
 	if len(msg) > 400 {
 		msg = msg[len(msg)-400:]
 	}
+
 	if msg == "" {
 		return fmt.Sprintf("%s exited with code %d", strings.Join(e.Command, " "), e.Code)
 	}
+
 	return fmt.Sprintf("%s exited with code %d: %s", strings.Join(e.Command, " "), e.Code, msg)
 }
 
@@ -63,10 +72,13 @@ type Exec struct {
 func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, error) {
 	if e.Timeout > 0 {
 		var cancel context.CancelFunc
+
 		ctx, cancel = context.WithTimeout(ctx, e.Timeout)
 		defer cancel()
 	}
+
 	var stdout, stderr bytes.Buffer
+
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -77,6 +89,7 @@ func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, err
 	hideWindow(cmd)
 	err := cmd.Run()
 	res := Result{Stdout: stdout.Bytes(), Stderr: stderr.Bytes()}
+
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -85,6 +98,7 @@ func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, err
 		return res, fmt.Errorf("%s: %w", name, ctx.Err())
 	case errors.As(err, &ee):
 		res.ExitCode = ee.ExitCode()
+
 		return res, &ExitError{Command: append([]string{name}, args...), Code: res.ExitCode, Stderr: stderr.String()}
 	default:
 		return res, fmt.Errorf("run %s: %w", name, err)
@@ -97,5 +111,6 @@ func (Exec) LookPath(name string) (string, error) { return exec.LookPath(name) }
 // Has reports whether a command is on PATH.
 func Has(r Runner, name string) bool {
 	_, err := r.LookPath(name)
+
 	return err == nil
 }

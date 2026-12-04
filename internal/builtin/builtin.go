@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package builtin holds the core pack: plugins compiled into the Molt binary
 // because a fresh machine needs them before anything can be downloaded.
 // Everything language specific lives in declarative or executable plugins.
@@ -52,6 +59,7 @@ var (
 func captureItem(env *plugin.Env, pluginName, display, captureName, src string) (manifest.Item, error) {
 	target := fsutil.ContractHome(src, env.Home())
 	a, err := env.Capture(pluginName, captureName, src)
+
 	var se *plugin.SecretsError
 	switch {
 	case errors.As(err, &se):
@@ -61,6 +69,7 @@ func captureItem(env *plugin.Env, pluginName, display, captureName, src string) 
 	case err != nil:
 		return manifest.Item{}, err
 	}
+
 	return manifest.Item{
 		ID:       manifest.ItemID(manifest.KindConfig, pluginName, target),
 		Kind:     manifest.KindConfig,
@@ -88,6 +97,7 @@ func secretItem(pluginName, display, location, note string) manifest.Item {
 // capture files: config items become copies, secrets become reminders.
 func fileActions(env *plugin.Env, pluginName string, items []manifest.Item) []pluginapi.Action {
 	var out []pluginapi.Action
+
 	for _, it := range items {
 		switch {
 		case it.Kind == manifest.KindConfig && it.Artifact != nil && it.Attrs["target"] != "":
@@ -98,22 +108,26 @@ func fileActions(env *plugin.Env, pluginName string, items []manifest.Item) []pl
 				Description: fmt.Sprintf("Copy %s to %s", it.Name, it.Attrs["target"]),
 				Source:      it.Artifact.Path, Target: it.Attrs["target"],
 			}
+
 			switch {
 			case !fsutil.Exists(src):
 				a.Type, a.Status, a.Reason = pluginapi.ActionManual, pluginapi.StatusManual, "captured file is missing from the bundle"
 			case fsutil.SameContent(src, dst):
 				a.Status, a.Reason = pluginapi.StatusSatisfied, "identical file already in place"
 			}
+
 			out = append(out, a)
 		case it.Kind == manifest.KindSecret:
 			out = append(out, secretAction(env, pluginName, it))
 		}
 	}
+
 	return out
 }
 
 func secretAction(env *plugin.Env, pluginName string, it manifest.Item) pluginapi.Action {
 	loc := it.Attrs["location"]
+
 	a := pluginapi.Action{
 		Plugin: pluginName, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
 		Description: fmt.Sprintf("Move %s yourself", it.Name),
@@ -125,6 +139,7 @@ func secretAction(env *plugin.Env, pluginName string, it manifest.Item) pluginap
 			a.Status, a.Reason = pluginapi.StatusSatisfied, "already present"
 		}
 	}
+
 	return a
 }
 
@@ -137,9 +152,11 @@ func portableWindowsValue(v, home string) (string, bool) {
 	if home == "" {
 		return v, false
 	}
+
 	h := filepath.Clean(home)
 	if len(v) >= len(h) && strings.EqualFold(v[:len(h)], h) && (len(v) == len(h) || v[len(h)] == '\\' || v[len(h)] == '/') {
 		return homeVar + v[len(h):], true
 	}
+
 	return v, false
 }

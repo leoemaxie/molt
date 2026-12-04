@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -59,51 +66,66 @@ func (Repos) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, err
 	if len(roots) == 0 {
 		roots = []string{env.Home()}
 	}
+
 	depth := env.RepoDepth
 	if depth <= 0 {
 		depth = defaultRepoDepth
 	}
+
 	var (
 		mu    sync.Mutex
 		found []foundRepo
 		wg    sync.WaitGroup
 		sem   = make(chan struct{}, max(2, runtime.NumCPU()))
 	)
+
 	record := func(dir string) {
 		items := describeRepo(env, dir)
+
 		mu.Lock()
+
 		found = append(found, foundRepo{dir: dir, items: items})
 		mu.Unlock()
 	}
+
 	for _, root := range roots {
 		root = filepath.Clean(root)
 		if isRepo(root) {
 			record(root)
+
 			continue
 		}
+
 		children, err := os.ReadDir(root)
 		if err != nil {
 			continue
 		}
+
 		for _, c := range children {
 			if !c.IsDir() || skipDir(c.Name()) {
 				continue
 			}
+
 			wg.Add(1)
 			go func(dir string) {
 				defer wg.Done()
+
 				sem <- struct{}{}
 				defer func() { <-sem }()
+
 				walkRepos(ctx, dir, depth-1, record)
 			}(filepath.Join(root, c.Name()))
 		}
 	}
+
 	wg.Wait()
 	slices.SortFunc(found, func(a, b foundRepo) int { return strings.Compare(a.dir, b.dir) })
+
 	var items []manifest.Item
 	for _, f := range found {
 		items = append(items, f.items...)
 	}
+
 	return items, ctx.Err()
 }
 
@@ -120,21 +142,28 @@ func walkRepos(ctx context.Context, root string, depth int, record func(string))
 			if d != nil && d.IsDir() {
 				return fs.SkipDir
 			}
+
 			return nil
 		}
+
 		if !d.IsDir() {
 			return nil
 		}
+
 		if path != root && skipDir(d.Name()) {
 			return fs.SkipDir
 		}
+
 		if isRepo(path) {
 			record(path)
+
 			return fs.SkipDir // nested repositories (submodules) travel with their parent
 		}
+
 		if strings.Count(path, string(filepath.Separator))-base >= depth {
 			return fs.SkipDir
 		}
+
 		return nil
 	})
 }
@@ -145,16 +174,20 @@ func describeRepo(env *plugin.Env, dir string) []manifest.Item {
 	home := env.Home()
 	rel := fsutil.ContractHome(dir, home)
 	remote, branch := gitRemoteAndBranch(dir)
+
 	attrs := map[string]string{"path": rel}
 	if remote != "" {
 		attrs["remote"] = remote
 	}
+
 	if branch != "" {
 		attrs["branch"] = branch
 	}
+
 	for tool, version := range toolchainHints(dir) {
 		attrs["needs."+tool] = version
 	}
+
 	it := manifest.Item{
 		ID: manifest.ItemID(manifest.KindRepo, "repos", rel), Kind: manifest.KindRepo,
 		Name: rel, Source: remoteHost(remote), Plugin: "repos", Include: remote != "", Attrs: attrs,
@@ -162,10 +195,13 @@ func describeRepo(env *plugin.Env, dir string) []manifest.Item {
 	if remote == "" {
 		it.Note = "No remote. This work exists only on this machine; copy the folder yourself."
 	}
+
 	if t := lastUsed(dir); !t.IsZero() {
 		it.LastUsed = &t
 	}
+
 	items := []manifest.Item{it}
+
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		n := e.Name()
@@ -174,6 +210,7 @@ func describeRepo(env *plugin.Env, dir string) []manifest.Item {
 			items = append(items, secretItem("repos", loc, loc, "Environment file that usually holds credentials. Copy it yourself if you still need it."))
 		}
 	}
+
 	return items
 }
 
@@ -188,42 +225,53 @@ func gitRemoteAndBranch(dir string) (remote, branch string) {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(dir, p)
 			}
+
 			gitDir = p
 		}
 	}
+
 	if f, err := os.Open(filepath.Join(gitDir, "config")); err == nil {
 		sc := bufio.NewScanner(f)
 		inRemote, isOrigin, first := false, false, ""
+
 		for sc.Scan() {
 			line := strings.TrimSpace(sc.Text())
 			if strings.HasPrefix(line, "[") {
 				inRemote = strings.HasPrefix(line, `[remote "`)
 				isOrigin = line == `[remote "origin"]`
+
 				continue
 			}
+
 			k, v, ok := strings.Cut(line, "=")
 			if !inRemote || !ok || strings.TrimSpace(k) != "url" {
 				continue
 			}
+
 			v = strings.TrimSpace(v)
 			if isOrigin && remote == "" {
 				remote = v
 			}
+
 			if first == "" {
 				first = v
 			}
 		}
+
 		if remote == "" {
 			remote = first // no origin: use the first remote
 		}
+
 		f.Close()
 	}
+
 	if data, err := os.ReadFile(filepath.Join(gitDir, "HEAD")); err == nil {
 		branch, _ = strings.CutPrefix(strings.TrimSpace(string(data)), "ref: refs/heads/")
 		if len(branch) == 40 && !strings.ContainsAny(branch, "/ ") {
 			branch = "" // detached HEAD
 		}
 	}
+
 	return remote, branch
 }
 
@@ -232,11 +280,14 @@ func remoteHost(remote string) string {
 	if i := strings.Index(r, "://"); i >= 0 {
 		r = r[i+3:]
 	}
+
 	if i := strings.Index(r, "@"); i >= 0 {
 		r = r[i+1:]
 	}
+
 	r, _, _ = strings.Cut(r, "/")
 	r, _, _ = strings.Cut(r, ":")
+
 	return r
 }
 
@@ -247,6 +298,7 @@ func lastUsed(dir string) time.Time {
 			latest = fi.ModTime()
 		}
 	}
+
 	return latest.UTC().Truncate(time.Second)
 }
 
@@ -266,10 +318,13 @@ func toolchainHints(dir string) map[string]string {
 		if err != nil || len(data) > 64<<10 {
 			return ""
 		}
+
 		return string(data)
 	}
+
 	firstLine := func(s string) string {
 		s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+
 		return strings.TrimSpace(s)
 	}
 	for _, f := range []string{".nvmrc", ".node-version"} {
@@ -277,35 +332,44 @@ func toolchainHints(dir string) map[string]string {
 			hints["node"] = strings.TrimPrefix(v, "v")
 		}
 	}
+
 	if v := firstLine(read(".python-version")); v != "" {
 		hints["python"] = v
 	}
+
 	if m := goModVersion.FindStringSubmatch(read("go.mod")); m != nil {
 		hints["go"] = m[1]
 	}
+
 	if m := tomlChannel.FindStringSubmatch(read("rust-toolchain.toml")); m != nil {
 		hints["rust"] = m[1]
 	} else if v := firstLine(read("rust-toolchain")); v != "" {
 		hints["rust"] = v
 	}
+
 	for _, line := range strings.Split(read(".tool-versions"), "\n") {
 		if f := strings.Fields(line); len(f) >= 2 && !strings.HasPrefix(f[0], "#") {
 			hints[normalizeTool(f[0])] = f[1]
 		}
 	}
+
 	for _, name := range []string{"mise.toml", ".mise.toml"} {
 		inTools := false
+
 		for _, line := range strings.Split(read(name), "\n") {
 			t := strings.TrimSpace(line)
 			if strings.HasPrefix(t, "[") {
 				inTools = t == "[tools]"
+
 				continue
 			}
+
 			if m := miseToolEntry.FindStringSubmatch(line); inTools && m != nil {
 				hints[normalizeTool(m[1])] = m[2]
 			}
 		}
 	}
+
 	return hints
 }
 
@@ -316,18 +380,23 @@ func normalizeTool(t string) string {
 	case "golang":
 		return "go"
 	}
+
 	return t
 }
 
 // Plan implements plugin.Planner.
 func (Repos) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	var out []pluginapi.Action
+
 	for _, it := range items {
 		if it.Kind == manifest.KindSecret {
 			out = append(out, secretAction(env, "repos", it))
+
 			continue
 		}
+
 		path := it.Attrs["path"]
+
 		a := pluginapi.Action{
 			Plugin: "repos", ItemID: it.ID, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending,
 			Description: fmt.Sprintf("Clone %s into %s", it.Attrs["remote"], path),
@@ -341,8 +410,10 @@ func (Repos) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]
 			a.Type, a.Status, a.Command = pluginapi.ActionManual, pluginapi.StatusManual, nil
 			a.Description, a.Reason = "Copy "+path+" from the old machine", "repository has no remote"
 		}
+
 		out = append(out, a)
 	}
+
 	return out, nil
 }
 
@@ -352,32 +423,42 @@ func (Repos) Doctor(ctx context.Context, env *plugin.Env, m *manifest.Manifest) 
 	if !env.Has("git") {
 		return nil, nil
 	}
+
 	var (
 		mu  sync.Mutex
 		out []pluginapi.Finding
 		wg  sync.WaitGroup
 		sem = make(chan struct{}, 8)
 	)
+
 	for _, it := range m.Items {
 		if it.Plugin != "repos" || it.Kind != manifest.KindRepo {
 			continue
 		}
+
 		dir := fsutil.ExpandHome(it.Attrs["path"], env.Home())
 		if !isRepo(dir) {
 			continue
 		}
+
 		wg.Add(1)
 		go func(it manifest.Item, dir string) {
 			defer wg.Done()
+
 			sem <- struct{}{}
 			defer func() { <-sem }()
+
 			fs := repoFindings(ctx, env, it, dir)
+
 			mu.Lock()
+
 			out = append(out, fs...)
 			mu.Unlock()
 		}(it, dir)
 	}
+
 	wg.Wait()
+
 	return out, nil
 }
 
@@ -385,6 +466,7 @@ var aheadPattern = regexp.MustCompile(`\[ahead (\d+)`)
 
 func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir string) []pluginapi.Finding {
 	loc := it.Attrs["path"]
+
 	var out []pluginapi.Finding
 	if it.Attrs["remote"] == "" {
 		out = append(out, pluginapi.Finding{
@@ -394,13 +476,16 @@ func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir st
 			Fix:    "Push it to a remote, or copy the folder to the new machine yourself.",
 		})
 	}
+
 	res, err := env.Runner.Run(ctx, "git", "-C", dir, "status", "--porcelain=v1", "--branch")
 	if err != nil {
 		return out
 	}
+
 	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(res.Stdout), "\r\n", "\n"), "\n"), "\n")
 	changes := 0
 	head := ""
+
 	for _, l := range lines {
 		switch {
 		case strings.HasPrefix(l, "## "):
@@ -409,6 +494,7 @@ func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir st
 			changes++
 		}
 	}
+
 	if changes > 0 {
 		out = append(out, pluginapi.Finding{
 			Rule: "repo-uncommitted", Severity: pluginapi.SeverityError, Plugin: "repos", ItemID: it.ID, Location: loc,
@@ -417,6 +503,7 @@ func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir st
 			Fix:    "Commit and push them, or copy the folder yourself.",
 		})
 	}
+
 	if m := aheadPattern.FindStringSubmatch(head); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		out = append(out, pluginapi.Finding{
@@ -433,5 +520,6 @@ func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir st
 			Fix:    "git -C " + loc + " push -u origin HEAD",
 		})
 	}
+
 	return out
 }

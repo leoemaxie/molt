@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -40,10 +47,12 @@ func runScoopExport(ctx context.Context, env *plugin.Env) (*scoopExport, error) 
 	if err != nil {
 		return nil, err
 	}
+
 	var doc scoopExport
 	if err := json.Unmarshal(bytes.TrimPrefix(res.Stdout, []byte("\xef\xbb\xbf")), &doc); err != nil {
 		return nil, fmt.Errorf("parse scoop export (update Scoop with \"scoop update\"): %w", err)
 	}
+
 	return &doc, nil
 }
 
@@ -53,6 +62,7 @@ func (Scoop) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, err
 	if err != nil {
 		return nil, err
 	}
+
 	var items []manifest.Item
 	for _, b := range doc.Buckets {
 		items = append(items, manifest.Item{
@@ -61,42 +71,51 @@ func (Scoop) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, err
 			Attrs: map[string]string{"bucket": b.Name, "url": b.Source},
 		})
 	}
+
 	for _, a := range doc.Apps {
 		items = append(items, manifest.Item{
 			ID: manifest.ItemID(manifest.KindPackage, "scoop", a.Name), Kind: manifest.KindPackage,
 			Name: a.Name, Version: a.Version, Source: a.Source, Plugin: "scoop", Include: true,
 		})
 	}
+
 	return items, nil
 }
 
 // Plan implements plugin.Planner. Buckets are added before apps.
 func (Scoop) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	buckets, apps := map[string]bool{}, map[string]bool{}
+
 	if env.Has("scoop") {
 		if doc, err := runScoopExport(ctx, env); err == nil {
 			for _, b := range doc.Buckets {
 				buckets[b.Name] = true
 			}
+
 			for _, a := range doc.Apps {
 				apps[a.Name] = true
 			}
 		}
 	}
+
 	ordered := slices.Clone(items)
 	slices.SortStableFunc(ordered, func(a, b manifest.Item) int {
 		return boolOrder(a.Kind == manifest.KindConfig, b.Kind == manifest.KindConfig)
 	})
+
 	var out []pluginapi.Action
+
 	for _, it := range ordered {
 		a := pluginapi.Action{Plugin: "scoop", ItemID: it.ID, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending, Requires: []string{"scoop"}}
 		if it.Kind == manifest.KindConfig {
 			name := it.Attrs["bucket"]
 			a.Description = "Add Scoop bucket " + name
+
 			a.Command = []string{"scoop", "bucket", "add", name}
 			if u := it.Attrs["url"]; u != "" {
 				a.Command = append(a.Command, u)
 			}
+
 			if buckets[name] {
 				a.Status, a.Reason = pluginapi.StatusSatisfied, "bucket already added"
 			}
@@ -105,19 +124,24 @@ func (Scoop) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) (
 			if it.Source != "" {
 				ref = it.Source + "/" + it.Name
 			}
+
 			a.Description = "Install " + it.Name + " with Scoop"
+
 			a.Command = []string{"scoop", "install", ref}
 			if env.ExactVersions && it.Version != "" {
 				a.Fallback = a.Command
 				a.Command = []string{"scoop", "install", ref + "@" + it.Version}
 				a.Description = fmt.Sprintf("Install %s %s with Scoop (latest if that version is gone)", it.Name, it.Version)
 			}
+
 			if apps[it.Name] {
 				a.Status, a.Reason = pluginapi.StatusSatisfied, "already installed"
 			}
 		}
+
 		out = append(out, a)
 	}
+
 	return out, nil
 }
 
@@ -129,6 +153,7 @@ func boolOrder(a, b bool) int {
 	case b && !a:
 		return 1
 	}
+
 	return 0
 }
 

@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package gui is Molt's desktop interface: a small local web server that
 // serves one embedded page and a JSON API over internal/engine, the same
 // engine the CLI uses. It listens on the loopback address only and requires a
@@ -55,12 +62,13 @@ type Server struct {
 	share *shareState // the running share server, if any
 }
 
-// New creates a server. Jobs stop when ctx is cancelled.
+// New creates a server. Jobs stop when ctx is canceled.
 func New(ctx context.Context, cfg Config) (*Server, error) {
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
 		return nil, err
 	}
+
 	return &Server{cfg: cfg, token: hex.EncodeToString(buf), ctx: ctx, jobs: map[string]*job{}}, nil
 }
 
@@ -83,6 +91,7 @@ var browserHosts = []string{"127.0.0.1", "localhost", "::1", "[::1]"}
 func (s *Server) routes(native bool) http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
+
 	static := noStore(http.FileServerFS(sub))
 	if native {
 		index, _ := fs.ReadFile(sub, "index.html")
@@ -98,6 +107,7 @@ func (s *Server) routes(native bool) http.Handler {
 	} else {
 		mux.Handle("GET /", static)
 	}
+
 	api := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, s.guard(h)) }
 	api("GET /api/info", s.handleInfo)
 	api("GET /api/fs", s.handleFS)
@@ -115,10 +125,12 @@ func (s *Server) routes(native bool) http.Handler {
 	api("POST /api/pull", s.handlePull)
 	api("GET /api/jobs/{id}", s.handleJob)
 	api("POST /api/jobs/{id}/cancel", s.handleCancel)
+
 	hosts := browserHosts
 	if native {
 		hosts = nativeHosts
 	}
+
 	return secureHeaders(hostCheck(hosts, mux))
 }
 
@@ -148,10 +160,13 @@ func hostCheck(hosts []string, h http.Handler) http.Handler {
 		if hh, _, err := net.SplitHostPort(host); err == nil {
 			host = hh
 		}
+
 		if !slices.Contains(hosts, host) {
 			http.Error(w, "forbidden host", http.StatusForbidden)
+
 			return
 		}
+
 		h.ServeHTTP(w, r)
 	})
 }
@@ -161,12 +176,16 @@ func (s *Server) guard(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Molt-Token")), []byte(s.token)) != 1 {
 			writeErr(w, http.StatusUnauthorized, "missing or wrong token; open the address printed by \"molt gui\"")
+
 			return
 		}
+
 		if r.Method != http.MethodGet && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeErr(w, http.StatusUnsupportedMediaType, "send application/json")
+
 			return
 		}
+
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 		h(w, r)
 	})
@@ -187,6 +206,7 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 func decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
+
 	return dec.Decode(v)
 }
 
@@ -195,6 +215,7 @@ func bundlePaths(p string) (dir, manifestPath string) {
 	if strings.EqualFold(filepath.Ext(p), ".toml") {
 		return filepath.Dir(p), p
 	}
+
 	return p, filepath.Join(p, manifest.FileName)
 }
 
@@ -203,10 +224,12 @@ func (s *Server) bundleArg(r *http.Request) (dir, path string) {
 	if p == "" {
 		p = s.cfg.DefaultBundle
 	}
+
 	abs, err := filepath.Abs(p)
 	if err == nil {
 		p = abs
 	}
+
 	return bundlePaths(p)
 }
 
@@ -216,10 +239,12 @@ func loadManifest(path string) (*manifest.Manifest, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
 	m, err := manifest.Parse(data)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", path, err)
 	}
+
 	return m, data, nil
 }
 
@@ -234,15 +259,20 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	eng, err := s.cfg.Factory(r.Context(), "")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
+
 	host, _ := os.Hostname()
 	cwd, _ := os.Getwd()
+
 	var plugins []pluginRow
+
 	for _, e := range eng.Registry.For(eng.Env.Platform.OS()) {
 		i := e.Plugin.Info()
 		plugins = append(plugins, pluginRow{Name: i.Name, Version: i.Version, Description: i.Description, Source: string(e.Source)})
 	}
+
 	def, _ := filepath.Abs(s.cfg.DefaultBundle)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version": s.cfg.Version, "os": eng.Env.Platform.OS(), "arch": eng.Env.Platform.Arch(),
@@ -264,30 +294,41 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 		eng, err := s.cfg.Factory(r.Context(), "")
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
+
 			return
 		}
+
 		p = eng.Env.Home()
 	}
+
 	p = filepath.Clean(p)
+
 	entries, err := os.ReadDir(p)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	out := []dirEntry{}
+
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
+
 		full := filepath.Join(p, e.Name())
 		_, statErr := os.Stat(filepath.Join(full, manifest.FileName))
 		out = append(out, dirEntry{Name: e.Name(), Path: full, Bundle: statErr == nil})
 	}
+
 	_, statErr := os.Stat(filepath.Join(p, manifest.FileName))
+
 	parent := filepath.Dir(p)
 	if parent == p {
 		parent = ""
 	}
+
 	writeJSON(w, http.StatusOK, map[string]any{"path": p, "parent": parent, "is_bundle": statErr == nil, "dirs": out})
 }
 
@@ -304,19 +345,25 @@ type itemRow struct {
 
 func (s *Server) handleBundle(w http.ResponseWriter, r *http.Request) {
 	dir, path := s.bundleArg(r)
+
 	m, _, err := loadManifest(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		writeJSON(w, http.StatusOK, map[string]any{"exists": false, "dir": dir, "path": path})
+
 		return
 	}
+
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	items := make([]itemRow, 0, len(m.Items))
 	for _, it := range m.Items {
 		items = append(items, itemRow{ID: it.ID, Kind: string(it.Kind), Name: it.Name, Version: it.Version, Plugin: it.Plugin, Include: it.Include, Note: it.Note, LastUsed: it.LastUsed})
 	}
+
 	host, _ := os.Hostname()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"exists": true, "dir": dir, "path": path, "machine": m.Machine, "plugins": m.Plugins,
@@ -326,50 +373,66 @@ func (s *Server) handleBundle(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSelection(w http.ResponseWriter, r *http.Request) {
 	_, path := s.bundleArg(r)
+
 	var req struct {
 		Include map[string]bool `json:"include"`
 	}
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	if s.isBusy() {
 		writeErr(w, http.StatusConflict, "another job is running")
+
 		return
 	}
+
 	m, _, err := loadManifest(path)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	changed := 0
+
 	for i := range m.Items {
 		if v, ok := req.Include[m.Items[i].ID]; ok && m.Items[i].Include != v {
 			m.Items[i].Include = v
 			changed++
 		}
 	}
+
 	if changed > 0 {
 		if err := m.Save(path); err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
+
 			return
 		}
 	}
+
 	writeJSON(w, http.StatusOK, map[string]int{"changed": changed, "included": len(m.Included())})
 }
 
 func (s *Server) handleDoctor(w http.ResponseWriter, r *http.Request) {
 	dir, path := s.bundleArg(r)
+
 	m, _, err := loadManifest(path)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	eng, err := s.cfg.Factory(r.Context(), dir)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
+
 	host, _ := os.Hostname()
 	live := m.Machine.Hostname == host
 	rep := eng.Doctor(r.Context(), m, live)
@@ -384,30 +447,40 @@ type planItem struct {
 
 func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 	dir, path := s.bundleArg(r)
+
 	m, _, err := loadManifest(path)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	eng, err := s.cfg.Factory(r.Context(), dir)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
+
 	eng.Env.ExactVersions = r.URL.Query().Get("exact") == "1"
+
 	plan, err := eng.Plan(r.Context(), m, planner.Options{})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+
 		return
 	}
+
 	items := map[string]planItem{}
 	for _, it := range m.Items {
 		items[it.ID] = planItem{Name: it.Name, Kind: string(it.Kind), Version: it.Version}
 	}
+
 	admin := false
 	for _, a := range plan.Actions {
 		admin = admin || (a.Elevated && a.Status == pluginapi.StatusPending)
 	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"actions": plan.Actions, "counts": plan.Counts(), "warnings": plan.Warnings, "items": items,
 		"needs_admin": admin, "is_admin": eng.Env.Platform.IsElevated(), "os": eng.Env.Platform.OS(),
@@ -418,6 +491,7 @@ func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 func (s *Server) isBusy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	return s.busy != ""
 }
 
@@ -428,17 +502,23 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	if req.Bundle == "" {
 		req.Bundle = s.cfg.DefaultBundle
 	}
+
 	abs, err := filepath.Abs(req.Bundle)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	dir, path := bundlePaths(abs)
+
 	j, ok := s.start("scan", func(ctx context.Context, j *job) (any, error) {
 		if _, err := os.Stat(path); err == nil {
 			// Rescanning: drop files captured last time.
@@ -446,30 +526,38 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
+
 		eng, err := s.cfg.Factory(ctx, dir)
 		if err != nil {
 			return nil, err
 		}
+
 		eng.Env.RepoDepth = 5
 		eng.Observe = func(ev engine.Event) { j.add(ev) }
+
 		res, err := eng.Scan(ctx, engine.ScanOptions{Only: req.Only})
 		if err != nil {
 			return nil, err
 		}
+
 		if err := res.Manifest.Save(path); err != nil {
 			return nil, err
 		}
+
 		byKind, byPlugin := map[string]int{}, map[string]int{}
 		for _, it := range res.Manifest.Items {
 			byKind[string(it.Kind)]++
 			byPlugin[it.Plugin]++
 		}
+
 		return map[string]any{"dir": dir, "path": path, "items": len(res.Manifest.Items), "by_kind": byKind, "by_plugin": byPlugin, "warnings": res.Warnings}, nil
 	})
 	if !ok {
 		writeErr(w, http.StatusConflict, "another job is running")
+
 		return
 	}
+
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": j.id})
 }
 
@@ -481,45 +569,58 @@ func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	if req.Bundle == "" {
 		req.Bundle = s.cfg.DefaultBundle
 	}
+
 	abs, err := filepath.Abs(req.Bundle)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	dir, path := bundlePaths(abs)
 	// Read and plan on the server from the bundle itself; the page never
 	// sends the list of things to run.
 	m, data, err := loadManifest(path)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+
 		return
 	}
+
 	j, ok := s.start("apply", func(ctx context.Context, j *job) (any, error) {
 		eng, err := s.cfg.Factory(ctx, dir)
 		if err != nil {
 			return nil, err
 		}
+
 		eng.Observe = func(ev engine.Event) { j.add(ev) }
 		eng.Env.ExactVersions = req.Exact
+
 		plan, err := eng.Plan(ctx, m, planner.Options{})
 		if err != nil {
 			return nil, err
 		}
+
 		res, err := eng.Apply(ctx, plan, engine.ApplyOptions{DryRun: req.DryRun, JournalKey: engine.JournalKeyFor(data)})
 		if err != nil {
 			return nil, err
 		}
+
 		return map[string]any{"result": res, "manual": plan.Counts()[pluginapi.StatusManual], "dry_run": req.DryRun}, nil
 	})
 	if !ok {
 		writeErr(w, http.StatusConflict, "another job is running")
+
 		return
 	}
+
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": j.id})
 }
 
@@ -527,11 +628,15 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	j := s.jobs[r.PathValue("id")]
 	s.mu.Unlock()
+
 	if j == nil {
 		writeErr(w, http.StatusNotFound, "no such job")
+
 		return
 	}
+
 	var since int
+
 	_, _ = fmt.Sscanf(r.URL.Query().Get("since"), "%d", &since)
 	writeJSON(w, http.StatusOK, j.snapshot(since))
 }
@@ -540,10 +645,13 @@ func (s *Server) handleCancel(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	j := s.jobs[r.PathValue("id")]
 	s.mu.Unlock()
+
 	if j == nil {
 		writeErr(w, http.StatusNotFound, "no such job")
+
 		return
 	}
+
 	j.cancel()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -555,15 +663,20 @@ func Serve(ctx context.Context, cfg Config, port int, ready func(addr string)) e
 	if err != nil {
 		return err
 	}
+
 	srv, err := New(ctx, cfg)
 	if err != nil {
 		return err
 	}
+
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+
 	go func() {
 		<-ctx.Done()
+
 		sh, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
+
 		_ = hs.Shutdown(sh)
 	}()
 	// The token travels in the URL fragment, which browsers never send over
@@ -572,8 +685,10 @@ func Serve(ctx context.Context, cfg Config, port int, ready func(addr string)) e
 	if ready != nil {
 		ready(u.String())
 	}
+
 	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+
 	return nil
 }

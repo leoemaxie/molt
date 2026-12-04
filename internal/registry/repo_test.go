@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package registry
 
 import (
@@ -18,18 +25,23 @@ func TestRepositoryRegistryIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("registry/index.json missing: run make registry (%v)", err)
 	}
+
 	idx, err := ParseIndex(data)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	entries, _ := fs.ReadDir(plugins.Bundled, ".")
 	for _, e := range entries {
 		raw, _ := fs.ReadFile(plugins.Bundled, e.Name())
+
 		p, err := declarative.Parse(raw)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		info := p.Info()
+
 		got, ok := idx.Find(info.Name, info.Version)
 		if !ok || got.Artifacts[0].SHA256 != fsutil.SHA256(raw) {
 			t.Errorf("registry/ is stale for %s %s; run make registry", info.Name, info.Version)

@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package pluginstore installs plugins from registries into a managed folder
 // and pins them in a lockfile by SHA-256. Molt refuses to load a managed
 // plugin whose file no longer matches the lock, so a tampered or half written
@@ -57,6 +64,7 @@ func (l *Lock) Get(name string) (LockEntry, bool) {
 			return e, true
 		}
 	}
+
 	return LockEntry{}, false
 }
 
@@ -83,28 +91,37 @@ func (s *Store) ReadLock() (*Lock, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return &Lock{Version: lockVersion}, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	var l Lock
+
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(&l); err != nil {
 		return nil, fmt.Errorf("%s: %w", s.LockPath(), err)
 	}
+
 	if l.Version != lockVersion {
 		return nil, fmt.Errorf("%s: lock version %d is not supported", s.LockPath(), l.Version)
 	}
+
 	return &l, nil
 }
 
 func (s *Store) writeLock(l *Lock) error {
 	l.Version = lockVersion
+
 	data, err := toml.Marshal(l)
 	if err != nil {
 		return err
 	}
+
 	header := "# Written by molt. Pins installed plugins by SHA-256; edit with \"molt plugins\" commands.\n"
+
 	return fsutil.WriteFileAtomic(s.LockPath(), append([]byte(header), data...), 0o644)
 }
 
@@ -132,29 +149,36 @@ func (s *Store) Install(ctx context.Context, c *registry.Client, src registry.So
 	if err != nil {
 		return Result{}, err
 	}
+
 	p, ok := loaded.Index.Find(req.Name, req.Version)
 	if !ok {
 		return Result{}, fmt.Errorf("plugin %q is not in registry %s", req.Name+versionSuffix(req.Version), src.Location)
 	}
+
 	if !p.Compatible() {
 		return Result{}, fmt.Errorf("%s %s needs plugin API %d; this Molt speaks %d. Update Molt", p.Name, p.Version, p.API, pluginapi.APIVersion)
 	}
+
 	if !p.Supports(req.GOOS) {
 		return Result{}, fmt.Errorf("%s %s does not support %s", p.Name, p.Version, req.GOOS)
 	}
+
 	if req.Approve != nil {
 		if err := req.Approve(p, loaded.SignedBy); err != nil {
 			return Result{}, err
 		}
 	}
+
 	art, ok := p.ArtifactFor(req.GOOS, req.GOARCH)
 	if !ok {
 		return Result{}, fmt.Errorf("%s %s has no build for %s/%s", p.Name, p.Version, req.GOOS, req.GOARCH)
 	}
+
 	data, err := c.Fetch(ctx, src, art)
 	if err != nil {
 		return Result{}, err
 	}
+
 	return s.place(ctx, p.Name, p.Version, p.Kind, data, req.GOOS, src.Location, loaded.SignedBy)
 }
 
@@ -164,22 +188,29 @@ func (s *Store) InstallFile(ctx context.Context, path, goos string) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
+
 	kind := registry.KindExec
+
 	var name, version string
+
 	if strings.EqualFold(filepath.Ext(path), ".toml") {
 		kind = registry.KindDeclarative
+
 		p, err := declarative.Parse(data)
 		if err != nil {
 			return Result{}, fmt.Errorf("%s: %w", path, err)
 		}
+
 		name, version = p.Info().Name, p.Info().Version
 	} else {
 		p, err := execplugin.Load(ctx, path)
 		if err != nil {
 			return Result{}, err
 		}
+
 		name, version = p.Info().Name, p.Info().Version
 	}
+
 	return s.place(ctx, name, version, kind, data, goos, "local:"+path, "")
 }
 
@@ -187,59 +218,78 @@ func (s *Store) place(ctx context.Context, name, version, kind string, data []by
 	if err := plugin.ValidateInfo(pluginapi.Info{API: pluginapi.APIVersion, Name: name, Version: version, Description: "x"}); err != nil {
 		return Result{}, fmt.Errorf("plugin name %q: %w", name, err)
 	}
+
 	file := name + ".toml"
 	perm := os.FileMode(0o644)
+
 	if kind == registry.KindExec {
 		file = execPrefix + name
 		if goos == "windows" {
 			file += ".exe"
 		}
+
 		perm = 0o755
 	}
+
 	if err := os.MkdirAll(s.Dir(), 0o755); err != nil {
 		return Result{}, err
 	}
+
 	lock, err := s.ReadLock()
 	if err != nil {
 		return Result{}, err
 	}
+
 	target := filepath.Join(s.Dir(), file)
 	// Write beside the final name, validate, then rename into place.
 	staged := target + ".new"
 	if err := os.WriteFile(staged, data, perm); err != nil {
 		return Result{}, err
 	}
+
 	if err := s.validate(ctx, staged, kind, name); err != nil {
 		_ = os.Remove(staged)
+
 		return Result{}, err
 	}
+
 	if err := os.Rename(staged, target); err != nil {
 		_ = os.Remove(staged)
+
 		return Result{}, err
 	}
+
 	entry := LockEntry{Name: name, Version: version, Kind: kind, File: file, SHA256: fsutil.SHA256(data), Registry: source, SignedBy: signedBy}
+
 	res := Result{Entry: entry}
 	if old, ok := lock.Get(name); ok {
 		res.Replaced = &old
 	}
+
 	lock.put(entry)
+
 	return res, s.writeLock(lock)
 }
 
 func (s *Store) validate(ctx context.Context, path, kind, name string) error {
-	var p plugin.Plugin
-	var err error
+	var (
+		p   plugin.Plugin
+		err error
+	)
 	if kind == registry.KindDeclarative {
 		p, err = declarative.Load(path)
 	} else {
 		p, err = execplugin.Load(ctx, path)
 	}
+
 	if err != nil {
 		return fmt.Errorf("downloaded plugin does not load: %w", err)
 	}
+
 	if got := p.Info().Name; got != name {
 		return fmt.Errorf("downloaded plugin calls itself %q, expected %q", got, name)
 	}
+
 	return nil
 }
 
@@ -249,14 +299,18 @@ func (s *Store) Remove(name string) error {
 	if err != nil {
 		return err
 	}
+
 	e, ok := lock.Get(name)
 	if !ok {
 		return fmt.Errorf("plugin %q is not installed from a registry", name)
 	}
+
 	if err := os.Remove(filepath.Join(s.Dir(), e.File)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+
 	lock.Plugins = slices.DeleteFunc(lock.Plugins, func(o LockEntry) bool { return o.Name == name })
+
 	return s.writeLock(lock)
 }
 
@@ -273,9 +327,11 @@ func (s *Store) Verify() ([]Status, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]Status, 0, len(lock.Plugins))
 	for _, e := range lock.Plugins {
 		st := Status{LockEntry: e, OK: true}
+
 		sum, _, err := fsutil.SHA256File(filepath.Join(s.Dir(), e.File))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -285,8 +341,10 @@ func (s *Store) Verify() ([]Status, error) {
 		case sum != e.SHA256:
 			st.OK, st.Problem = false, "file changed since it was installed"
 		}
+
 		out = append(out, st)
 	}
+
 	return out, nil
 }
 
@@ -294,6 +352,7 @@ func versionSuffix(v string) string {
 	if v == "" {
 		return ""
 	}
+
 	return "@" + v
 }
 

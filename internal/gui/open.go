@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package gui
 
 import (
@@ -8,6 +15,7 @@ import (
 // OpenBrowser asks the operating system to open url in the default browser.
 func OpenBrowser(url string) error {
 	var cmd *exec.Cmd
+
 	switch runtime.GOOS {
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
@@ -16,5 +24,6 @@ func OpenBrowser(url string) error {
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
+
 	return cmd.Start()
 }

@@ -1,9 +1,16 @@
-// Package manifest defines the Molt manifest: a readable, versioned
-// description of a developer environment that moves between machines.
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+// The manifest is a readable, versioned description of a developer environment
+// which moves between machines.
 //
-// The manifest records intent ("Node 20 through mise", "this VS Code
-// extension") rather than operating system commands, so any platform adapter
-// that understands an item can replay it.
+// The manifest records intent e.g ("Node 20 through mise", "this VS Code
+// extension") rather than operating system commands.
+// Any platform adapter that understands an item can replay it.
 package manifest
 
 import (
@@ -85,7 +92,7 @@ type Machine struct {
 	MoltVersion string    `toml:"molt_version" json:"molt_version"`
 }
 
-// PluginRef records a plugin that contributed items, so the new machine can
+// PluginRef records a plugin that contributed items, so that the new machine can
 // load the same plugin version.
 type PluginRef struct {
 	Name    string `toml:"name" json:"name"`
@@ -133,6 +140,7 @@ func Load(path string) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return Parse(data)
 }
 
@@ -142,24 +150,31 @@ func Parse(data []byte) (*Manifest, error) {
 	var probe struct {
 		Schema int `toml:"schema"`
 	}
+
 	if err := toml.Unmarshal(data, &probe); err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
+
 	switch {
 	case probe.Schema == 0:
 		return nil, errors.New("manifest: missing schema version")
 	case probe.Schema > SchemaVersion:
 		return nil, fmt.Errorf("manifest: schema %d is newer than this Molt supports (%d); upgrade Molt", probe.Schema, SchemaVersion)
 	}
+
 	var m Manifest
+
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(&m); err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
+
 	if err := m.Validate(); err != nil {
 		return nil, err
 	}
+
 	return &m, nil
 }
 
@@ -172,13 +187,16 @@ const header = `# Molt manifest.
 // Marshal encodes the manifest as TOML with a short header comment.
 func (m *Manifest) Marshal() ([]byte, error) {
 	m.Normalize()
+
 	var buf bytes.Buffer
 	buf.WriteString(header)
 	enc := toml.NewEncoder(&buf)
 	enc.SetIndentTables(false)
+
 	if err := enc.Encode(m); err != nil {
 		return nil, fmt.Errorf("manifest: encode: %w", err)
 	}
+
 	return buf.Bytes(), nil
 }
 
@@ -187,10 +205,12 @@ func (m *Manifest) Save(path string) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
+
 	data, err := m.Marshal()
 	if err != nil {
 		return err
 	}
+
 	return fsutil.WriteFileAtomic(path, data, 0o644)
 }
 
@@ -213,6 +233,7 @@ func kindOrder(k Kind) int {
 	if i := slices.Index(Kinds, k); i >= 0 {
 		return i
 	}
+
 	return len(Kinds)
 }
 
@@ -226,6 +247,7 @@ func (m *Manifest) Validate() error {
 	if m.Schema != SchemaVersion {
 		errs = append(errs, fmt.Errorf("schema is %d, want %d", m.Schema, SchemaVersion))
 	}
+
 	seen := make(map[string]bool, len(m.Items))
 	for i, it := range m.Items {
 		where := fmt.Sprintf("items[%d] %q", i, it.ID)
@@ -237,26 +259,33 @@ func (m *Manifest) Validate() error {
 		case seen[it.ID]:
 			errs = append(errs, fmt.Errorf("%s: duplicate id", where))
 		}
+
 		seen[it.ID] = true
 		if !it.Kind.Valid() {
 			errs = append(errs, fmt.Errorf("%s: unknown kind %q", where, it.Kind))
 		}
+
 		if it.Name == "" {
 			errs = append(errs, fmt.Errorf("%s: name is empty", where))
 		}
+
 		if it.Plugin == "" {
 			errs = append(errs, fmt.Errorf("%s: plugin is empty", where))
 		}
+
 		if a := it.Artifact; a != nil {
 			if it.Kind == KindSecret {
 				errs = append(errs, fmt.Errorf("%s: secret items cannot carry an artifact", where))
 			}
+
 			if a.Path != "" && !filepath.IsLocal(filepath.FromSlash(a.Path)) {
 				errs = append(errs, fmt.Errorf("%s: artifact path %q must stay inside the bundle", where, a.Path))
 			}
 		}
 	}
+
 	seenShare := map[string]bool{}
+
 	for i, sh := range m.Shares {
 		where := fmt.Sprintf("shares[%d] %q", i, sh.Name)
 		switch {
@@ -265,17 +294,21 @@ func (m *Manifest) Validate() error {
 		case seenShare[sh.Name]:
 			errs = append(errs, fmt.Errorf("%s: duplicate name", where))
 		}
+
 		seenShare[sh.Name] = true
 		if rest, ok := strings.CutPrefix(sh.Path, "~/"); !ok || rest == "" || !filepath.IsLocal(filepath.FromSlash(rest)) {
 			errs = append(errs, fmt.Errorf("%s: path %q must be a folder under ~/", where, sh.Path))
 		}
+
 		if sh.Plugin == "" {
 			errs = append(errs, fmt.Errorf("%s: plugin is empty", where))
 		}
 	}
+
 	if len(errs) > 0 {
 		return fmt.Errorf("manifest is invalid: %w", errors.Join(errs...))
 	}
+
 	return nil
 }
 
@@ -287,6 +320,7 @@ func (m *Manifest) Included() []Item {
 			out = append(out, it)
 		}
 	}
+
 	return out
 }
 
@@ -296,5 +330,6 @@ func ByPlugin(items []Item) map[string][]Item {
 	for _, it := range items {
 		out[it.Plugin] = append(out[it.Plugin], it)
 	}
+
 	return out
 }

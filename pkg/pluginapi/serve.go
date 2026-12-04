@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package pluginapi
 
 import (
@@ -43,6 +50,7 @@ type Doctor interface {
 func Serve(h Handler) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	code := Run(ctx, os.Args[1:], os.Stdin, os.Stdout, h)
+
 	stop()
 	os.Exit(code)
 }
@@ -51,17 +59,22 @@ func Serve(h Handler) {
 // separate from Serve so plugins can be tested without a subprocess.
 func Run(ctx context.Context, args []string, in io.Reader, out io.Writer, h Handler) int {
 	enc := json.NewEncoder(out)
+
 	resp, err := handle(ctx, args, in, h)
 	if err != nil {
 		resp = Response{API: APIVersion, Error: err.Error()}
 	}
+
 	if encErr := enc.Encode(resp); encErr != nil {
 		fmt.Fprintln(os.Stderr, encErr)
+
 		return 1
 	}
+
 	if err != nil {
 		return 1
 	}
+
 	return 0
 }
 
@@ -69,30 +82,39 @@ func handle(ctx context.Context, args []string, in io.Reader, h Handler) (Respon
 	if len(args) != 1 {
 		return Response{}, errors.New("usage: <plugin> describe|detect|collect|plan|doctor")
 	}
+
 	method := args[0]
 	resp := Response{API: APIVersion}
+
 	if method == MethodDescribe {
 		info := h.Info()
 		info.API = APIVersion
 		info.Capabilities = capabilities(h)
 		resp.Info = &info
+
 		return resp, nil
 	}
+
 	var req Request
 	if err := json.NewDecoder(in).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		return resp, fmt.Errorf("decode request: %w", err)
 	}
+
 	if req.API != 0 && req.API != APIVersion {
 		return resp, fmt.Errorf("plugin speaks API %d, core sent %d", APIVersion, req.API)
 	}
+
 	var err error
+
 	switch method {
 	case MethodDetect:
 		d, ok := h.(Detector)
 		if !ok {
 			return resp, errors.New("detect not supported")
 		}
+
 		var found bool
+
 		found, err = d.Detect(ctx, req)
 		resp.Detected = &found
 	case MethodCollect:
@@ -100,22 +122,26 @@ func handle(ctx context.Context, args []string, in io.Reader, h Handler) (Respon
 		if !ok {
 			return resp, errors.New("collect not supported")
 		}
+
 		resp.Items, err = c.Collect(ctx, req)
 	case MethodPlan:
 		p, ok := h.(Planner)
 		if !ok {
 			return resp, errors.New("plan not supported")
 		}
+
 		resp.Actions, err = p.Plan(ctx, req)
 	case MethodDoctor:
 		d, ok := h.(Doctor)
 		if !ok {
 			return resp, errors.New("doctor not supported")
 		}
+
 		resp.Findings, err = d.Doctor(ctx, req)
 	default:
 		return resp, fmt.Errorf("unknown method %q", method)
 	}
+
 	return resp, err
 }
 
@@ -124,14 +150,18 @@ func capabilities(h Handler) []Capability {
 	if _, ok := h.(Detector); ok {
 		caps = append(caps, CapDetect)
 	}
+
 	if _, ok := h.(Collector); ok {
 		caps = append(caps, CapCollect)
 	}
+
 	if _, ok := h.(Planner); ok {
 		caps = append(caps, CapPlan)
 	}
+
 	if _, ok := h.(Doctor); ok {
 		caps = append(caps, CapDoctor)
 	}
+
 	return caps
 }

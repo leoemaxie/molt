@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package manifest
 
 import (
@@ -17,34 +24,42 @@ func sample() *Manifest {
 			Attrs: map[string]string{"target": "~/.ssh/config"}, Artifact: &Artifact{Path: "files/ssh/config", SHA256: strings.Repeat("a", 64), Size: 12}},
 		{ID: "secret:ssh:~/.ssh/id_ed25519", Kind: KindSecret, Name: "SSH key", Plugin: "ssh", Include: false},
 	}
+
 	return m
 }
 
 func TestRoundTrip(t *testing.T) {
 	m := sample()
 	last := *m.Items[2].LastUsed
+
 	path := filepath.Join(t.TempDir(), FileName)
 	if err := m.Save(path); err != nil {
 		t.Fatal(err)
 	}
+
 	got, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(got.Items) != len(m.Items) {
 		t.Fatalf("items: got %d, want %d", len(got.Items), len(m.Items))
 	}
+
 	idx := map[string]Item{}
 	for _, it := range got.Items {
 		idx[it.ID] = it
 	}
+
 	cfg := idx["config:ssh:~/.ssh/config"]
 	if cfg.Artifact == nil || cfg.Artifact.Path != "files/ssh/config" || cfg.LastUsed == nil || !cfg.LastUsed.Equal(last) {
 		t.Errorf("config item lost data: %+v", cfg)
 	}
+
 	if idx["secret:ssh:~/.ssh/id_ed25519"].Include {
 		t.Error("include = false was not preserved")
 	}
+
 	if !got.Machine.ScannedAt.Equal(m.Machine.ScannedAt) {
 		t.Errorf("scanned_at: got %v", got.Machine.ScannedAt)
 	}
@@ -54,6 +69,7 @@ func TestMarshalIsDeterministic(t *testing.T) {
 	a, _ := sample().Marshal()
 	m := sample()
 	m.Items[0], m.Items[3] = m.Items[3], m.Items[0]
+
 	b, _ := m.Marshal()
 	if string(a) != string(b) {
 		t.Error("item order should not change the output")
@@ -91,12 +107,14 @@ func TestValidate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			m := sample()
 			tt.edit(m)
+
 			err := m.Validate()
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("got %v, want error containing %q", err, tt.want)
 			}
 		})
 	}
+
 	if err := sample().Validate(); err != nil {
 		t.Fatalf("sample should be valid: %v", err)
 	}
@@ -112,11 +130,13 @@ func TestShares(t *testing.T) {
 	base := func() *Manifest {
 		m := New(Machine{OS: "windows", Arch: "amd64"})
 		m.Shares = []Share{{Name: "node-npm-cache", Plugin: "node", Path: "~/.npm", Files: 1, Bytes: 5}}
+
 		return m
 	}
 	if err := base().Validate(); err != nil {
 		t.Fatalf("valid share rejected: %v", err)
 	}
+
 	bad := map[string]func(*Manifest){
 		"outside home":   func(m *Manifest) { m.Shares[0].Path = "/etc" },
 		"escapes home":   func(m *Manifest) { m.Shares[0].Path = "~/../x" },
@@ -128,16 +148,20 @@ func TestShares(t *testing.T) {
 	for name, mutate := range bad {
 		m := base()
 		mutate(m)
+
 		if err := m.Validate(); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+
 	m := base()
 	m.Shares = append(m.Shares, Share{Name: "a-cache", Plugin: "p", Path: "~/a"})
+
 	data, err := m.Marshal()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	back, err := Parse(data)
 	if err != nil || len(back.Shares) != 2 || back.Shares[0].Name != "a-cache" {
 		t.Fatalf("round trip: %v %+v", err, back.Shares)

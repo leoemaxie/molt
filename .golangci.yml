@@ -11,6 +11,8 @@ linters:
     - revive
     - unconvert
     - unparam
+    - wsl_v5   # blank lines around blocks, assignments and branches
+    - nlreturn # blank line before return, break and continue
   settings:
     gosec:
       excludes:

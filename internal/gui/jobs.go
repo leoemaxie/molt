@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package gui
 
 import (
@@ -15,7 +22,7 @@ type job struct {
 	cancel context.CancelFunc
 
 	mu     sync.Mutex
-	status string // running, done, failed, cancelled
+	status string // running, done, failed, canceled
 	events []any
 	result any
 	err    string
@@ -40,9 +47,11 @@ func (j *job) add(ev any) {
 func (j *job) snapshot(since int) snapshot {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+
 	if since < 0 || since > len(j.events) {
 		since = 0
 	}
+
 	return snapshot{ID: j.id, Kind: j.kind, Status: j.status, Events: append([]any{}, j.events[since:]...), Next: len(j.events), Result: j.result, Error: j.err}
 }
 
@@ -52,8 +61,10 @@ func (s *Server) start(kind string, fn func(ctx context.Context, j *job) (any, e
 	s.mu.Lock()
 	if s.busy != "" {
 		s.mu.Unlock()
+
 		return nil, false
 	}
+
 	buf := make([]byte, 8)
 	_, _ = rand.Read(buf)
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -64,11 +75,12 @@ func (s *Server) start(kind string, fn func(ctx context.Context, j *job) (any, e
 
 	go func() {
 		defer cancel()
+
 		res, err := fn(ctx, j)
 		j.mu.Lock()
 		switch {
 		case ctx.Err() != nil:
-			j.status, j.err = "cancelled", "stopped"
+			j.status, j.err = "canceled", "stopped"
 		case err != nil:
 			j.status, j.err = "failed", err.Error()
 		default:
@@ -79,5 +91,6 @@ func (s *Server) start(kind string, fn func(ctx context.Context, j *job) (any, e
 		s.busy = ""
 		s.mu.Unlock()
 	}()
+
 	return j, true
 }

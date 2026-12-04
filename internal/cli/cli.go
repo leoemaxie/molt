@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package cli is Molt's command line frontend. It parses flags, calls the
 // engine and prints either readable text or one JSON document per command.
 // It uses only the standard library flag package.
@@ -56,13 +63,17 @@ type globals struct {
 
 type stringList []string
 
-func (s *stringList) String() string     { return strings.Join(*s, ",") }
-func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+func (s *stringList) Set(v string) error {
+	*s = append(*s, v)
+
+	return nil
+}
 
 func (g *globals) register(fs *flag.FlagSet) {
 	fs.BoolVar(&g.json, "json", false, "print one JSON document to stdout (for scripts and agents)")
 	fs.BoolVar(&g.verbose, "verbose", false, "show commands and debug logs")
-	fs.BoolVar(&g.noColor, "no-color", false, "disable colour")
+	fs.BoolVar(&g.noColor, "no-color", false, "disable color")
 	fs.Var(&g.pluginDir, "plugin-dir", "extra plugin directory (repeatable)")
 }
 
@@ -95,38 +106,47 @@ func commands() []command {
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+
 	return MainContext(ctx, args, stdin, stdout, stderr)
 }
 
 // MainContext is Main with a context the caller can cancel, which stops
 // long running commands such as serve and gui.
 func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		if len(args) > 1 {
 			return MainContext(ctx, []string{args[1], "-h"}, stdin, stdout, stderr)
 		}
+
 		printHelp(stdout)
+
 		return ExitOK
 	}
+
 	if args[0] == "--version" || args[0] == "-v" {
 		args = []string{"version"}
 	}
+
 	var cmd *command
+
 	for _, c := range commands() {
 		if c.name == args[0] {
 			cmd = &c
+
 			break
 		}
 	}
+
 	a := &app{stdin: stdin, stdout: stdout, stderr: stderr}
 	if cmd == nil {
 		return a.fail(usagef("unknown command %q; run \"molt help\"", args[0]))
 	}
+
 	fs := flag.NewFlagSet("molt "+cmd.name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	a.g.register(fs)
 	run := cmd.flags(fs)
+
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "Usage: molt %s\n\n%s\n\nFlags:\n", cmd.usage, cmd.summary)
 		fs.PrintDefaults()
@@ -135,13 +155,17 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 		if errors.Is(err, flag.ErrHelp) {
 			return ExitOK
 		}
+
 		return ExitUsage
 	}
+
 	a.setup()
+
 	err := run(ctx, a, fs.Args())
 	if err == nil {
 		return ExitOK
 	}
+
 	return a.fail(err)
 }
 
@@ -150,10 +174,12 @@ func (a *app) setup() {
 	inFile, _ := a.stdin.(*os.File)
 	a.tty = outFile != nil && inFile != nil && term.IsTerminal(outFile) && term.IsTerminal(inFile)
 	a.style = term.Style{On: !a.g.noColor && !a.g.json && outFile != nil && term.ColorEnabled(outFile)}
+
 	level := slog.LevelWarn
 	if a.g.verbose {
 		level = slog.LevelDebug
 	}
+
 	a.log = slog.New(slog.NewTextHandler(a.stderr, &slog.HandlerOptions{Level: level}))
 }
 
@@ -163,19 +189,24 @@ func (a *app) fail(err error) int {
 	if errors.As(err, &ee) {
 		return ee.code
 	}
+
 	code, kind := ExitError, "error"
+
 	var ue usageError
 	if errors.As(err, &ue) {
 		code, kind = ExitUsage, "usage"
 	}
+
 	if errors.Is(err, context.Canceled) {
 		kind = "canceled"
 	}
+
 	if a.g.json {
 		writeJSON(a.stdout, envelope{Schema: "molt.error.v1", OK: false, Error: &errorBody{Code: kind, Message: err.Error()}})
 	} else {
 		fmt.Fprintf(a.stderr, "%s %v\n", a.style.Red("error:"), err)
 	}
+
 	return code
 }
 
@@ -184,10 +215,12 @@ func (a *app) fail(err error) int {
 func (a *app) engine(ctx context.Context, bundleDir string) (*engine.Engine, error) {
 	pf := platform.Current()
 	dirs := append(pf.PluginDirs(), a.g.pluginDir...)
+
 	reg, warns := loader.Load(ctx, loader.Options{Managed: a.store(pf), Dirs: dirs, Log: a.log})
 	for _, w := range warns {
 		a.log.Warn("plugin not loaded", "err", w)
 	}
+
 	env := &plugin.Env{
 		Platform:  pf,
 		Runner:    runner.Exec{Timeout: 10 * time.Minute},
@@ -195,6 +228,7 @@ func (a *app) engine(ctx context.Context, bundleDir string) (*engine.Engine, err
 		BundleDir: bundleDir,
 	}
 	eng := &engine.Engine{Registry: reg, Env: env}
+
 	return eng, nil
 }
 
@@ -202,6 +236,7 @@ func (a *app) progress(ev engine.Event) {
 	if a.g.json || !a.g.verbose && ev.Kind == engine.PluginSkipped {
 		return
 	}
+
 	switch ev.Kind {
 	case engine.PluginFinished:
 		fmt.Fprintf(a.stderr, "  %-10s %5d items  %s\n", ev.Plugin, ev.Items, a.style.Dim(ev.Elapsed.Round(time.Millisecond).String()))
@@ -245,7 +280,9 @@ func sortedKeys[V any](m map[string]V) []string {
 	for k := range m {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
+
 	return keys
 }
 
@@ -253,14 +290,17 @@ func sortedKeys[V any](m map[string]V) []string {
 // positional arguments, so "molt plugins install ruby --yes" works.
 func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
+
 	for {
 		if err := fs.Parse(args); err != nil {
 			return nil, err
 		}
+
 		args = fs.Args()
 		if len(args) == 0 {
 			return pos, nil
 		}
+
 		pos = append(pos, args[0])
 		args = args[1:]
 	}

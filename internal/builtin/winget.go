@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -35,8 +42,10 @@ func wingetExport(ctx context.Context, env *plugin.Env) ([]wingetPackage, error)
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
+
 	out := filepath.Join(dir, "export.json")
 	_, runErr := env.Runner.Run(ctx, "winget", "export", "--output", out, "--include-versions", "--accept-source-agreements", "--disable-interactivity")
+
 	data, err := os.ReadFile(out)
 	if err != nil {
 		// winget exits non-zero when some packages cannot be exported but
@@ -44,13 +53,16 @@ func wingetExport(ctx context.Context, env *plugin.Env) ([]wingetPackage, error)
 		if runErr != nil {
 			return nil, runErr
 		}
+
 		return nil, err
 	}
+
 	return parseWingetExport(data)
 }
 
 func parseWingetExport(data []byte) ([]wingetPackage, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+
 	var doc struct {
 		Sources []struct {
 			Packages []struct {
@@ -65,7 +77,9 @@ func parseWingetExport(data []byte) ([]wingetPackage, error) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse winget export: %w", err)
 	}
+
 	var out []wingetPackage
+
 	for _, s := range doc.Sources {
 		for _, p := range s.Packages {
 			if p.PackageIdentifier != "" {
@@ -73,6 +87,7 @@ func parseWingetExport(data []byte) ([]wingetPackage, error) {
 			}
 		}
 	}
+
 	return out, nil
 }
 
@@ -82,6 +97,7 @@ func (Winget) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, er
 	if err != nil {
 		return nil, err
 	}
+
 	items := make([]manifest.Item, 0, len(pkgs))
 	for _, p := range pkgs {
 		items = append(items, manifest.Item{
@@ -94,6 +110,7 @@ func (Winget) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, er
 			Include: true,
 		})
 	}
+
 	return items, nil
 }
 
@@ -101,6 +118,7 @@ func (Winget) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, er
 // is how Molt upgrades packages during a move.
 func (Winget) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	installed := map[string]string{}
+
 	if env.Has("winget") {
 		if pkgs, err := wingetExport(ctx, env); err == nil {
 			for _, p := range pkgs {
@@ -108,12 +126,14 @@ func (Winget) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) 
 			}
 		}
 	}
+
 	out := make([]pluginapi.Action, 0, len(items))
 	for _, it := range items {
 		source := it.Source
 		if source == "" {
 			source = "winget"
 		}
+
 		a := pluginapi.Action{
 			Plugin: "winget", ItemID: it.ID, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending,
 			Description: fmt.Sprintf("Install %s with winget (latest version)", it.Name),
@@ -125,13 +145,16 @@ func (Winget) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) 
 			a.Command = append(slices.Clone(a.Command), "--version", it.Version)
 			a.Description = fmt.Sprintf("Install %s %s with winget (latest if that version is gone)", it.Name, it.Version)
 		}
+
 		if v, ok := installed[it.Name]; ok {
 			a.Status, a.Reason = pluginapi.StatusSatisfied, "already installed"
 			if v != "" {
 				a.Reason += " (" + v + ")"
 			}
 		}
+
 		out = append(out, a)
 	}
+
 	return out, nil
 }

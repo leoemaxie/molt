@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package builtin
 
 import (
@@ -40,32 +47,43 @@ func (SSH) Detect(_ context.Context, env *plugin.Env) (bool, error) {
 // Collect implements plugin.Collector.
 func (SSH) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) {
 	dir := sshDir(env)
+
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
-	var items []manifest.Item
-	var errs []error
+
+	var (
+		items []manifest.Item
+		errs  []error
+	)
+
 	for _, e := range entries {
 		if !e.Type().IsRegular() {
 			continue
 		}
+
 		name := e.Name()
+
 		path := filepath.Join(dir, name)
 		switch {
 		case name == "config" || name == "known_hosts" || name == "authorized_keys":
 			it, err := captureItem(env, "ssh", "SSH "+strings.ReplaceAll(name, "_", " "), name, path)
 			if err != nil {
 				errs = append(errs, err)
+
 				continue
 			}
+
 			if name == "authorized_keys" {
 				it.Include = false
 				it.Note = "Only needed if other machines log in to this one."
 			}
+
 			items = append(items, it)
 		case strings.HasSuffix(name, ".pub") || strings.HasSuffix(name, ".old") || name == "known_hosts.old":
 			continue
@@ -74,12 +92,14 @@ func (SSH) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) 
 			if !isKey {
 				continue
 			}
+
 			loc := fsutil.ContractHome(path, env.Home())
 			it := secretItem("ssh", "SSH key "+name, loc, "Copy this key yourself and keep it private. Molt never copies secrets.")
 			it.Attrs["encrypted"] = fmt.Sprint(encrypted)
 			items = append(items, it)
 		}
 	}
+
 	return items, errors.Join(errs...)
 }
 
@@ -91,10 +111,12 @@ func (SSH) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]pl
 // Doctor implements plugin.Checker: private keys without a passphrase.
 func (SSH) Doctor(_ context.Context, env *plugin.Env, m *manifest.Manifest) ([]pluginapi.Finding, error) {
 	var out []pluginapi.Finding
+
 	for _, it := range m.Items {
 		if it.Plugin != "ssh" || it.Kind != manifest.KindSecret || it.Attrs["encrypted"] != "false" {
 			continue
 		}
+
 		loc := it.Attrs["location"]
 		out = append(out, pluginapi.Finding{
 			Rule: "ssh-key-no-passphrase", Severity: pluginapi.SeverityWarning, Plugin: "ssh", ItemID: it.ID, Location: loc,
@@ -103,6 +125,7 @@ func (SSH) Doctor(_ context.Context, env *plugin.Env, m *manifest.Manifest) ([]p
 			Fix:    fmt.Sprintf("ssh-keygen -p -f %s", loc),
 		})
 	}
+
 	return out, nil
 }
 
@@ -114,16 +137,21 @@ func inspectPrivateKey(path string) (encrypted, isKey bool) {
 		return false, false
 	}
 	defer f.Close()
+
 	head := make([]byte, 64)
+
 	n, _ := io.ReadFull(f, head)
 	if !bytes.HasPrefix(head[:n], []byte("-----BEGIN ")) || !bytes.Contains(head[:n], []byte("PRIVATE KEY")) {
 		return false, false
 	}
+
 	rest, err := io.ReadAll(io.LimitReader(f, 64<<10))
 	if err != nil {
 		return false, true
 	}
+
 	data := append(head[:n], rest...)
+
 	text := string(data)
 	switch {
 	case strings.Contains(text, "BEGIN ENCRYPTED PRIVATE KEY"), strings.Contains(text, "Proc-Type: 4,ENCRYPTED"):
@@ -131,6 +159,7 @@ func inspectPrivateKey(path string) (encrypted, isKey bool) {
 	case strings.Contains(text, "BEGIN OPENSSH PRIVATE KEY"):
 		return opensshEncrypted(text), true
 	}
+
 	return false, true
 }
 
@@ -138,22 +167,29 @@ func inspectPrivateKey(path string) (encrypted, isKey bool) {
 // "openssh-key-v1\0" then a length prefixed cipher name ("none" if open).
 func opensshEncrypted(text string) bool {
 	var body strings.Builder
+
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "-----") {
 			continue
 		}
+
 		body.WriteString(line)
 	}
+
 	raw, err := base64.StdEncoding.DecodeString(body.String())
+
 	const magic = "openssh-key-v1\x00"
 	if err != nil || len(raw) < len(magic)+4 || string(raw[:len(magic)]) != magic {
 		return true // unreadable: do not claim it is unprotected
 	}
+
 	raw = raw[len(magic):]
+
 	l := binary.BigEndian.Uint32(raw[:4])
 	if int(l) > len(raw)-4 {
 		return true
 	}
+
 	return string(raw[4:4+l]) != "none"
 }

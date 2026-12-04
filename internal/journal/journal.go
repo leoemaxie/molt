@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package journal records every action apply runs, one JSON line per event,
 // so an interrupted or failed run can resume where it stopped.
 package journal
@@ -43,22 +50,27 @@ type Journal struct {
 // Open reads an existing journal or starts a new one.
 func Open(path string) (*Journal, error) {
 	j := &Journal{path: path, last: map[string]Entry{}}
+
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return j, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+
 	for sc.Scan() {
 		var e Entry
 		if json.Unmarshal(sc.Bytes(), &e) == nil && e.ActionID != "" {
 			j.last[e.ActionID] = e // a torn last line is ignored
 		}
 	}
+
 	return j, sc.Err()
 }
 
@@ -69,6 +81,7 @@ func (j *Journal) Path() string { return j.path }
 func (j *Journal) Done(id string) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+
 	return j.last[id].Status == Done
 }
 
@@ -78,27 +91,37 @@ func (j *Journal) Append(e Entry) error {
 	if e.Time.IsZero() {
 		e.Time = time.Now().UTC()
 	}
+
 	line, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
+
 	j.mu.Lock()
 	defer j.mu.Unlock()
+
 	if err := os.MkdirAll(filepath.Dir(j.path), 0o755); err != nil {
 		return err
 	}
+
 	f, err := os.OpenFile(j.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
+
 	if _, err := f.Write(append(line, '\n')); err != nil {
 		f.Close()
+
 		return err
 	}
+
 	if err := f.Sync(); err != nil {
 		f.Close()
+
 		return err
 	}
+
 	j.last[e.ActionID] = e
+
 	return f.Close()
 }

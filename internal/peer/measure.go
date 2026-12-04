@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package peer moves files between two computers on the same network. The
 // old computer serves a bundle and a few folders (package caches); the new
 // one pulls only what it does not already have. Transport is HTTPS with the
@@ -20,18 +27,24 @@ func Measure(dir string) (files int, bytes int64, err error) {
 			if os.IsPermission(werr) {
 				return nil // unreadable entries are skipped, not fatal
 			}
+
 			return werr
 		}
+
 		if !d.Type().IsRegular() {
 			return nil
 		}
+
 		info, ierr := d.Info()
 		if ierr != nil {
 			return nil
 		}
+
 		files++
 		bytes += info.Size()
+
 		return nil
 	})
+
 	return files, bytes, err
 }

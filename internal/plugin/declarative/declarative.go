@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package declarative implements plugins written as a single TOML file with
 // no code. A spec declares how to detect a tool, how to read its versions and
 // package lists, and how to install an item.
@@ -90,14 +97,18 @@ type Plugin struct {
 // Parse decodes and validates a spec.
 func Parse(data []byte) (*Plugin, error) {
 	var s Spec
+
 	dec := toml.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
+
 	if err := dec.Decode(&s); err != nil {
 		return nil, err
 	}
+
 	if err := s.compile(); err != nil {
 		return nil, err
 	}
+
 	return &Plugin{spec: s}, nil
 }
 
@@ -107,10 +118,12 @@ func Load(path string) (*Plugin, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	p, err := Parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+
 	return p, nil
 }
 
@@ -119,55 +132,71 @@ func (s *Spec) compile() error {
 	if len(s.Detect.AnyCommand) == 0 && len(s.Detect.AnyFile) == 0 {
 		errs = append(errs, errors.New("detect needs any_command or any_file"))
 	}
+
 	for i := range s.Collect {
 		r := &s.Collect[i]
+
 		where := fmt.Sprintf("collect[%d]", i)
 		if !r.Kind.Valid() {
 			errs = append(errs, fmt.Errorf("%s: unknown kind %q", where, r.Kind))
 		}
+
 		if r.Kind == manifest.KindSecret {
 			errs = append(errs, fmt.Errorf("%s: declarative plugins cannot collect secrets", where))
 		}
+
 		if len(r.Command) == 0 {
 			errs = append(errs, fmt.Errorf("%s: command is empty", where))
 		}
+
 		re, err := regexp.Compile(r.Pattern)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: pattern: %w", where, err))
+
 			continue
 		}
+
 		if r.Name == "" && re.SubexpIndex("name") < 0 {
 			errs = append(errs, fmt.Errorf("%s: set name or use a (?P<name>...) group", where))
 		}
+
 		r.re = re
 	}
+
 	seenShare := map[string]bool{}
+
 	for i, r := range s.Share {
 		where := fmt.Sprintf("share[%d]", i)
 		if r.Name == "" || strings.ContainsAny(r.Name, " /\\") || seenShare[r.Name] {
 			errs = append(errs, fmt.Errorf("%s: name must be set, unique, with no spaces or slashes", where))
 		}
+
 		seenShare[r.Name] = true
 		for _, path := range []string{r.Path, r.WindowsPath} {
 			if path == "" {
 				continue
 			}
+
 			if rest, ok := strings.CutPrefix(path, "~/"); !ok || rest == "" || !filepath.IsLocal(filepath.FromSlash(rest)) {
 				errs = append(errs, fmt.Errorf("%s: path %q must be a folder under ~/", where, path))
 			}
 		}
+
 		if r.Path == "" && r.WindowsPath == "" {
 			errs = append(errs, fmt.Errorf("%s: set path", where))
 		}
 	}
+
 	for kind, in := range s.Install {
 		if !manifest.Kind(kind).Valid() {
 			errs = append(errs, fmt.Errorf("install.%s: unknown kind", kind))
 		}
+
 		if len(in.Command) == 0 {
 			errs = append(errs, fmt.Errorf("install.%s: command is empty", kind))
 		}
 	}
+
 	return errors.Join(errs...)
 }
 
@@ -177,9 +206,11 @@ func (p *Plugin) Info() pluginapi.Info {
 	if len(p.spec.Install) > 0 {
 		caps = append(caps, pluginapi.CapPlan)
 	}
+
 	if len(p.spec.Share) > 0 {
 		caps = append(caps, pluginapi.CapShare)
 	}
+
 	return pluginapi.Info{
 		Name:         p.spec.Name,
 		Version:      p.spec.Version,
@@ -199,52 +230,67 @@ func (p *Plugin) Detect(_ context.Context, env *plugin.Env) (bool, error) {
 			return true, nil
 		}
 	}
+
 	for _, f := range p.spec.Detect.AnyFile {
 		if fsutil.Exists(fsutil.ExpandHome(f, env.Home())) {
 			return true, nil
 		}
 	}
+
 	return false, nil
 }
 
 // Collect implements plugin.Collector. A rule whose command is missing is
 // skipped; a rule whose command fails is reported but does not stop others.
 func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, error) {
-	var items []manifest.Item
-	var errs []error
+	var (
+		items []manifest.Item
+		errs  []error
+	)
+
 	seen := map[string]bool{}
+
 	for _, r := range p.spec.Collect {
 		if !env.Has(r.Command[0]) {
 			continue
 		}
+
 		res, err := env.Runner.Run(ctx, r.Command[0], r.Command[1:]...)
 		if err != nil {
 			errs = append(errs, err)
+
 			continue
 		}
+
 		text := res.Combined()
+
 		var chunks []string
 		if r.PerLine {
 			chunks = strings.Split(text, "\n")
 		} else {
 			chunks = []string{text}
 		}
+
 		for _, chunk := range chunks {
 			m := r.re.FindStringSubmatch(chunk)
 			if m == nil {
 				continue
 			}
+
 			name := r.Name
 			if i := r.re.SubexpIndex("name"); i >= 0 && m[i] != "" {
 				name = m[i]
 			}
+
 			version := ""
 			if i := r.re.SubexpIndex("version"); i >= 0 {
 				version = m[i]
 			}
+
 			if name == "" || slices.Contains(r.Exclude, name) {
 				continue
 			}
+
 			it := manifest.Item{
 				ID:      manifest.ItemID(r.Kind, p.spec.Name, name),
 				Kind:    r.Kind,
@@ -257,16 +303,20 @@ func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item,
 			if r.EOLProduct != "" {
 				it.Attrs = map[string]string{"eol_product": r.EOLProduct}
 			}
+
 			if seen[it.ID] {
 				continue
 			}
+
 			seen[it.ID] = true
 			items = append(items, it)
+
 			if !r.PerLine {
 				break
 			}
 		}
 	}
+
 	return items, errors.Join(errs...)
 }
 
@@ -274,30 +324,39 @@ func (p *Plugin) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item,
 // marks items that are already present as satisfied.
 func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Item) ([]pluginapi.Action, error) {
 	current, _ := p.Collect(ctx, env) // a failed listing only means fewer satisfied actions
+
 	have := make(map[string]manifest.Item, len(current))
 	for _, it := range current {
 		have[it.ID] = it
 	}
+
 	var out []pluginapi.Action
+
 	for _, it := range orderForInstall(items) {
 		a := pluginapi.Action{Plugin: p.spec.Name, ItemID: it.ID, Status: pluginapi.StatusPending}
+
 		in, ok := p.spec.Install[string(it.Kind)]
 		if !ok {
 			a.Type, a.Status = pluginapi.ActionManual, pluginapi.StatusManual
 			a.Description = fmt.Sprintf("Recreate %s %s by hand", it.Kind, describe(it))
 			a.Reason = fmt.Sprintf("plugin %s has no install rule for %s items", p.spec.Name, it.Kind)
 			out = append(out, a)
+
 			continue
 		}
+
 		a.Type = pluginapi.ActionExec
 		a.Description = fmt.Sprintf("Install %s", describe(it))
 		a.Requires, a.Provides, a.Elevated = in.Requires, in.Provides, in.Elevated
+
 		cmd, err := expand(in.Command, it)
 		if err != nil {
 			a.Type, a.Status, a.Reason = pluginapi.ActionManual, pluginapi.StatusManual, err.Error()
 			out = append(out, a)
+
 			continue
 		}
+
 		a.Command = cmd
 		if cur, ok := have[it.ID]; ok && (!in.ExactVersion || cur.Version == it.Version) {
 			a.Status, a.Reason = pluginapi.StatusSatisfied, "already installed"
@@ -305,8 +364,10 @@ func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Ite
 				a.Reason = "already installed (" + cur.Version + ")"
 			}
 		}
+
 		out = append(out, a)
 	}
+
 	return out, nil
 }
 
@@ -314,6 +375,7 @@ func describe(it manifest.Item) string {
 	if it.Version != "" {
 		return it.Name + " " + it.Version
 	}
+
 	return it.Name
 }
 
@@ -328,8 +390,10 @@ func orderForInstall(items []manifest.Item) []manifest.Item {
 		case rb && !ra:
 			return 1
 		}
+
 		return 0
 	})
+
 	return out
 }
 
@@ -337,25 +401,31 @@ func expand(tmpl []string, it manifest.Item) ([]string, error) {
 	major, minor, _ := strings.Cut(strings.TrimPrefix(it.Version, "v"), ".")
 	minor, _, _ = strings.Cut(minor, ".")
 	repl := strings.NewReplacer("{name}", it.Name, "{version}", it.Version, "{major}", major, "{minor}", minor)
+
 	out := make([]string, len(tmpl))
 	for i, t := range tmpl {
 		if it.Version == "" && (strings.Contains(t, "{version}") || strings.Contains(t, "{major}") || strings.Contains(t, "{minor}")) {
 			return nil, fmt.Errorf("%s has no version, which the install command needs", it.Name)
 		}
+
 		out[i] = repl.Replace(t)
 	}
+
 	return out, nil
 }
 
 // Shares implements plugin.Sharer.
 func (p *Plugin) Shares(_ context.Context, env *plugin.Env) ([]pluginapi.ShareSpec, error) {
 	var out []pluginapi.ShareSpec
+
 	for _, r := range p.spec.Share {
 		path := r.Path
 		if env.Platform.OS() == "windows" && r.WindowsPath != "" {
 			path = r.WindowsPath
 		}
+
 		out = append(out, pluginapi.ShareSpec{Name: r.Name, Description: r.Description, Path: path})
 	}
+
 	return out, nil
 }

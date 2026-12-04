@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package plugin defines how the core talks to plugins and keeps the
 // registry of loaded plugins. Built in plugins implement the interfaces here
 // directly; declarative and executable plugins are adapted to them.
@@ -62,11 +69,14 @@ func As[T any](p Plugin, c pluginapi.Capability) (T, bool) {
 	if !ok {
 		return t, false
 	}
+
 	info := p.Info()
 	if len(info.Capabilities) > 0 && !info.Has(c) {
 		var zero T
+
 		return zero, false
 	}
+
 	return t, true
 }
 
@@ -108,26 +118,32 @@ func (e *Env) Capture(pluginName, name, src string) (*manifest.Artifact, error) 
 	if err != nil {
 		return nil, err
 	}
+
 	if fi.Size() > MaxCaptureSize {
 		return nil, ErrTooLarge
 	}
+
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return nil, err
 	}
+
 	if m := secrets.Scan(data); len(m) > 0 {
 		return nil, &SecretsError{Path: src, Matches: m}
 	}
+
 	rel := path.Join(manifest.FilesDir, pluginName, filepath.ToSlash(name))
 	if !filepath.IsLocal(filepath.FromSlash(rel)) {
 		return nil, fmt.Errorf("capture name %q escapes the bundle", name)
 	}
+
 	a := &manifest.Artifact{Path: rel, SHA256: fsutil.SHA256(data), Size: int64(len(data))}
 	if e.BundleDir != "" {
 		if err := fsutil.WriteFileAtomic(filepath.Join(e.BundleDir, filepath.FromSlash(rel)), data, 0o644); err != nil {
 			return nil, err
 		}
 	}
+
 	return a, nil
 }
 
@@ -147,6 +163,7 @@ func (e *Env) Time() time.Time {
 	if e.Now != nil {
 		return e.Now()
 	}
+
 	return time.Now()
 }
 
@@ -158,12 +175,15 @@ func ValidateInfo(info pluginapi.Info) error {
 	if !namePattern.MatchString(info.Name) {
 		errs = append(errs, fmt.Errorf("name %q must be lowercase letters, digits and hyphens", info.Name))
 	}
+
 	if info.API != pluginapi.APIVersion {
 		errs = append(errs, fmt.Errorf("plugin targets API %d; this Molt speaks API %d", info.API, pluginapi.APIVersion))
 	}
+
 	if info.Version == "" {
 		errs = append(errs, errors.New("version is empty"))
 	}
+
 	for _, c := range info.Capabilities {
 		switch c {
 		case pluginapi.CapDetect, pluginapi.CapCollect, pluginapi.CapPlan, pluginapi.CapDoctor, pluginapi.CapShare:
@@ -171,5 +191,6 @@ func ValidateInfo(info pluginapi.Info) error {
 			errs = append(errs, fmt.Errorf("unknown capability %q", c))
 		}
 	}
+
 	return errors.Join(errs...)
 }

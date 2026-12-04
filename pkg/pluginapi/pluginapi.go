@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package pluginapi defines the contract between the Molt core and its
 // plugins: plugin metadata, the actions a plugin proposes, the findings it
 // reports, and the JSON protocol spoken by executable plugins.
@@ -115,6 +122,7 @@ func (s Severity) Rank() int {
 	case SeverityError:
 		return 3
 	}
+
 	return 0
 }
 

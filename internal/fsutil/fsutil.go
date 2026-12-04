@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package fsutil holds small file system helpers shared across Molt.
 package fsutil
 
@@ -20,26 +27,33 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+
 	f, err := os.CreateTemp(dir, ".molt-*")
 	if err != nil {
 		return err
 	}
+
 	tmp := f.Name()
 	defer os.Remove(tmp) // no-op after a successful rename
+
 	if _, err := f.Write(data); err != nil {
 		f.Close()
+
 		return err
 	}
+
 	_ = f.Chmod(perm) // best effort: Windows ignores most permission bits
 	if err := f.Close(); err != nil {
 		return err
 	}
+
 	return os.Rename(tmp, path)
 }
 
 // SHA256 returns the hex SHA-256 of data.
 func SHA256(data []byte) string {
 	sum := sha256.Sum256(data)
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -50,11 +64,14 @@ func SHA256File(path string) (string, int64, error) {
 		return "", 0, err
 	}
 	defer f.Close()
+
 	h := sha256.New()
+
 	n, err := io.Copy(h, f)
 	if err != nil {
 		return "", 0, err
 	}
+
 	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
 
@@ -64,9 +81,11 @@ func ExpandHome(p, home string) string {
 	if p == "~" {
 		return home
 	}
+
 	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
 		return filepath.Join(home, filepath.FromSlash(p[2:]))
 	}
+
 	return filepath.FromSlash(p)
 }
 
@@ -79,18 +98,21 @@ func ContractHome(p, home string) string {
 			return "~/" + filepath.ToSlash(rel)
 		}
 	}
+
 	return filepath.ToSlash(p)
 }
 
 // Exists reports whether a path exists.
 func Exists(p string) bool {
 	_, err := os.Stat(p)
+
 	return err == nil
 }
 
 // IsDir reports whether a path is an existing directory.
 func IsDir(p string) bool {
 	fi, err := os.Stat(p)
+
 	return err == nil && fi.IsDir()
 }
 
@@ -102,10 +124,12 @@ func CopyFile(src, dst string, now time.Time) (backup string, err error) {
 	if err != nil {
 		return "", err
 	}
+
 	if old, err := os.ReadFile(dst); err == nil {
 		if SHA256(old) == SHA256(data) {
 			return "", nil
 		}
+
 		backup = fmt.Sprintf("%s.molt-backup-%s", dst, now.UTC().Format("20060102T150405Z"))
 		if err := os.Rename(dst, backup); err != nil {
 			return "", fmt.Errorf("back up %s: %w", dst, err)
@@ -113,9 +137,11 @@ func CopyFile(src, dst string, now time.Time) (backup string, err error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
+
 	if err := WriteFileAtomic(dst, data, 0o644); err != nil {
 		return backup, err
 	}
+
 	return backup, nil
 }
 
@@ -125,6 +151,8 @@ func SameContent(a, b string) bool {
 	if err != nil {
 		return false
 	}
+
 	hb, _, err := SHA256File(b)
+
 	return err == nil && ha == hb
 }

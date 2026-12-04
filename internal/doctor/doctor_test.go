@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package doctor_test
 
 import (
@@ -23,7 +30,9 @@ func TestRules(t *testing.T) {
 		{Dir: bin, Expanded: bin, Scope: "user"},
 		{Dir: "/gone", Expanded: "/gone", Scope: "user"},
 	}
+
 	plugintest.Write(t, env.BundleDir, "files/shell/.bashrc", "export TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB\n")
+
 	old := plugintest.Now.Add(-2 * 365 * 24 * time.Hour)
 	m := manifest.New(manifest.Machine{})
 	m.Items = []manifest.Item{
@@ -35,11 +44,13 @@ func TestRules(t *testing.T) {
 
 	has := func(rule string, sev pluginapi.Severity, text string) {
 		t.Helper()
+
 		for _, f := range rep.Findings {
 			if f.Rule == rule && f.Severity == sev && strings.Contains(f.Title, text) {
 				return
 			}
 		}
+
 		t.Errorf("missing %s %s %q in %+v", rule, sev, text, rep.Findings)
 	}
 	has("eol", pluginapi.SeverityWarning, "nodejs 16")
@@ -48,6 +59,7 @@ func TestRules(t *testing.T) {
 	has("path-duplicate", pluginapi.SeverityInfo, bin)
 	has("stale", pluginapi.SeverityInfo, "~/old")
 	has("secrets", pluginapi.SeverityError, "bash profile")
+
 	if rep.Max() != pluginapi.SeverityError || rep.Findings[0].Severity != pluginapi.SeverityError {
 		t.Error("findings must be sorted most severe first")
 	}

@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package executor carries out an approved plan. It is the only part of
 // Molt that changes the machine. Every action is journaled before and after
 // it runs, completed actions are skipped on the next run, and one failure
@@ -68,25 +75,32 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 	if opts.ActionTimeout == 0 {
 		opts.ActionTimeout = 30 * time.Minute
 	}
+
 	res := &Result{}
 	if opts.Journal != nil {
 		res.Journal = opts.Journal.Path()
 	}
+
 	var pending []pluginapi.Action
+
 	for _, a := range actions {
 		if a.Status == pluginapi.StatusPending {
 			pending = append(pending, a)
 		}
 	}
+
 	for i, a := range pending {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+
 		if opts.Observe != nil {
 			opts.Observe(Event{Index: i, Total: len(pending), Action: a})
 		}
+
 		r := ActionResult{ActionID: a.ID, Description: a.Description}
 		start := time.Now()
+
 		switch {
 		case opts.DryRun:
 			r.Outcome = OutcomeDryRun
@@ -99,11 +113,15 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 					return res, fmt.Errorf("write journal: %w", err)
 				}
 			}
+
 			actx, cancel := context.WithTimeout(ctx, opts.ActionTimeout)
 			backup, err := do(actx, env, a)
+
 			cancel()
+
 			r.Backup = backup
 			entry := journal.Entry{ActionID: a.ID, Status: journal.Done, Description: a.Description, Backup: backup}
+
 			if err != nil {
 				r.Outcome, r.Error = OutcomeFailed, err.Error()
 				entry.Status, entry.Error = journal.Failed, err.Error()
@@ -112,18 +130,22 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 				r.Outcome = OutcomeDone
 				res.Done++
 			}
+
 			if opts.Journal != nil {
 				if err := opts.Journal.Append(entry); err != nil {
 					return res, fmt.Errorf("write journal: %w", err)
 				}
 			}
 		}
+
 		r.Duration = time.Since(start)
+
 		res.Actions = append(res.Actions, r)
 		if opts.Observe != nil {
 			opts.Observe(Event{Index: i, Total: len(pending), Action: a, Result: &r})
 		}
 	}
+
 	return res, nil
 }
 
@@ -134,30 +156,37 @@ func do(ctx context.Context, env *plugin.Env, a pluginapi.Action) (string, error
 			return "", fmt.Errorf("%s is not on PATH; install it and run molt apply again", req)
 		}
 	}
+
 	switch a.Type {
 	case pluginapi.ActionExec:
 		if len(a.Command) == 0 {
 			return "", errors.New("empty command")
 		}
+
 		_, err := env.Runner.Run(ctx, a.Command[0], a.Command[1:]...)
 		if err != nil && len(a.Fallback) > 0 && ctx.Err() == nil {
 			// The exact version may no longer be offered; take the latest.
 			_, err = env.Runner.Run(ctx, a.Fallback[0], a.Fallback[1:]...)
 		}
+
 		if err != nil {
 			return "", err
 		}
 		// A tool installed by this action may be needed by the next one.
 		_ = env.Platform.RefreshPath()
+
 		return "", nil
 	case pluginapi.ActionCopy:
 		if env.BundleDir == "" {
 			return "", errors.New("no bundle directory")
 		}
+
 		if !filepath.IsLocal(filepath.FromSlash(a.Source)) {
 			return "", fmt.Errorf("source %q escapes the bundle", a.Source)
 		}
+
 		src := env.BundlePath(a.Source)
+
 		return fsutil.CopyFile(src, fsutil.ExpandHome(a.Target, env.Home()), env.Time())
 	case pluginapi.ActionEnv:
 		return "", env.Platform.SetUserEnv(envVar(a))
@@ -165,10 +194,12 @@ func do(ctx context.Context, env *plugin.Env, a pluginapi.Action) (string, error
 		if err := env.Platform.AddUserPath(a.Value); err != nil {
 			return "", err
 		}
+
 		return "", env.Platform.RefreshPath()
 	case pluginapi.ActionManual:
 		return "", errors.New("manual actions cannot run")
 	}
+
 	return "", fmt.Errorf("unknown action type %q", a.Type)
 }
 

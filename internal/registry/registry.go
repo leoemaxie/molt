@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // Package registry reads plugin registries. A registry is a folder or a web
 // location holding index.json, an optional detached signature index.json.sig
 // and the plugin files the index points to. A Git repository served over
@@ -77,10 +84,13 @@ func ParseIndex(data []byte) (*Index, error) {
 	if err := json.Unmarshal(data, &idx); err != nil {
 		return nil, fmt.Errorf("index: %w", err)
 	}
+
 	if idx.Schema != IndexSchema {
 		return nil, fmt.Errorf("index: schema %q, want %q", idx.Schema, IndexSchema)
 	}
+
 	seen := map[string]bool{}
+
 	for _, p := range idx.Plugins {
 		key := p.Name + "@" + p.Version
 		switch {
@@ -93,13 +103,16 @@ func ParseIndex(data []byte) (*Index, error) {
 		case len(p.Artifacts) == 0:
 			return nil, fmt.Errorf("index: %s has no artifacts", key)
 		}
+
 		for _, a := range p.Artifacts {
 			if a.Path == "" || len(a.SHA256) != 64 {
 				return nil, fmt.Errorf("index: %s has an artifact without path or sha256", key)
 			}
 		}
+
 		seen[key] = true
 	}
+
 	return &idx, nil
 }
 
@@ -107,15 +120,19 @@ func ParseIndex(data []byte) (*Index, error) {
 // version is not empty.
 func (i *Index) Find(name, version string) (Plugin, bool) {
 	var best Plugin
+
 	found := false
+
 	for _, p := range i.Plugins {
 		if p.Name != name || (version != "" && p.Version != version) {
 			continue
 		}
+
 		if !found || CompareVersions(p.Version, best.Version) > 0 {
 			best, found = p, true
 		}
 	}
+
 	return best, found
 }
 
@@ -124,25 +141,31 @@ func (i *Index) Find(name, version string) (Plugin, bool) {
 func (i *Index) Search(query string) []Plugin {
 	query = strings.ToLower(query)
 	newest := map[string]Plugin{}
+
 	for _, p := range i.Plugins {
 		if query != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.Description), query) {
 			continue
 		}
+
 		if cur, ok := newest[p.Name]; !ok || CompareVersions(p.Version, cur.Version) > 0 {
 			newest[p.Name] = p
 		}
 	}
+
 	out := make([]Plugin, 0, len(newest))
 	for _, p := range newest {
 		out = append(out, p)
 	}
+
 	slices.SortFunc(out, func(a, b Plugin) int { return cmp.Compare(a.Name, b.Name) })
+
 	return out
 }
 
 // ArtifactFor picks the artifact for an OS and architecture.
 func (p Plugin) ArtifactFor(goos, goarch string) (Artifact, bool) {
 	var generic *Artifact
+
 	for i, a := range p.Artifacts {
 		switch {
 		case a.OS == goos && a.Arch == goarch:
@@ -151,9 +174,11 @@ func (p Plugin) ArtifactFor(goos, goarch string) (Artifact, bool) {
 			generic = &p.Artifacts[i]
 		}
 	}
+
 	if generic != nil {
 		return *generic, true
 	}
+
 	return Artifact{}, false
 }
 
@@ -174,22 +199,28 @@ func CompareVersions(a, b string) int {
 		if i < len(pa) {
 			x = pa[i]
 		}
+
 		if i < len(pb) {
 			y = pb[i]
 		}
+
 		var nx, ny int
+
 		_, ex := fmt.Sscanf(x, "%d", &nx)
 		_, ey := fmt.Sscanf(y, "%d", &ny)
+
 		var c int
 		if ex == nil && ey == nil {
 			c = cmp.Compare(nx, ny)
 		} else {
 			c = cmp.Compare(x, y)
 		}
+
 		if c != 0 {
 			return c
 		}
 	}
+
 	return 0
 }
 
@@ -225,26 +256,34 @@ func (c *Client) Load(ctx context.Context, src Source) (*Loaded, error) {
 	if err != nil {
 		return nil, fmt.Errorf("registry %s: %w", src.Location, err)
 	}
+
 	idx, err := ParseIndex(data)
 	if err != nil {
 		return nil, fmt.Errorf("registry %s: %w", src.Location, err)
 	}
+
 	l := &Loaded{Source: src, Index: idx}
+
 	sig, sigErr := c.read(ctx, src, SignatureFile)
 	if sigErr == nil {
 		k, err := trust.Verify(c.Keys, data, string(sig))
 		if err == nil {
 			l.SignedBy = cmp.Or(k.Name, k.ID)
+
 			return l, nil
 		}
+
 		if !c.AllowUnsigned {
 			return nil, fmt.Errorf("registry %s: %w; add its key with --trust-key or use --allow-unsigned", src.Location, err)
 		}
+
 		return l, nil
 	}
+
 	if !c.AllowUnsigned {
 		return nil, fmt.Errorf("registry %s is not signed; use --allow-unsigned to install from it anyway", src.Location)
 	}
+
 	return l, nil
 }
 
@@ -254,33 +293,41 @@ func (c *Client) Fetch(ctx context.Context, src Source, a Artifact) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
+
 	if got := fsutil.SHA256(data); got != strings.ToLower(a.SHA256) {
 		return nil, fmt.Errorf("%s: sha256 is %s, index says %s", a.Path, got, a.SHA256)
 	}
+
 	return data, nil
 }
 
 func (c *Client) read(ctx context.Context, src Source, rel string) ([]byte, error) {
 	loc := strings.TrimSuffix(src.Location, "/"+IndexFile)
+
 	if strings.HasPrefix(rel, "https://") {
 		return c.get(ctx, rel)
 	}
+
 	if u, err := url.Parse(loc); err == nil && (u.Scheme == "https" || u.Scheme == "http") {
 		full, err := url.JoinPath(loc, rel)
 		if err != nil {
 			return nil, err
 		}
+
 		return c.get(ctx, full)
 	}
+
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 		return nil, fmt.Errorf("artifact path %q leaves the registry", rel)
 	}
+
 	f, err := os.Open(filepath.Join(loc, clean))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+
 	return readLimited(f)
 }
 
@@ -289,26 +336,33 @@ func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
+
+	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
 		return nil, fmt.Errorf("%s: only https is allowed", rawURL)
 	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
+
 	req.Header.Set("User-Agent", "molt")
+
 	hc := c.HTTP
 	if hc == nil {
 		hc = http.DefaultClient
 	}
+
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", rawURL, resp.Status)
 	}
+
 	return readLimited(resp.Body)
 }
 
@@ -317,9 +371,11 @@ func readLimited(r io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if len(data) > maxDownload {
 		return nil, fmt.Errorf("file is larger than %d MiB", maxDownload>>20)
 	}
+
 	return data, nil
 }
 

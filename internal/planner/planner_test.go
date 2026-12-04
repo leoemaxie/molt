@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package planner_test
 
 import (
@@ -31,6 +38,7 @@ func (s stub) Plan(_ context.Context, _ *plugin.Env, items []manifest.Item) ([]p
 			Requires: s.requires, Provides: s.provides,
 		})
 	}
+
 	return out, nil
 }
 
@@ -58,27 +66,35 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var order []string
+
 	status := map[string]pluginapi.ActionStatus{}
+
 	for _, a := range plan.Actions {
 		order = append(order, a.Description)
+
 		status[a.Description] = a.Status
 		if a.ID == "" {
 			t.Error("every action needs an id")
 		}
 	}
+
 	want := []string{"install mise", "install node", "install b", "install a", "Recreate package c by hand"}
 	if len(order) != len(want) {
 		t.Fatalf("order %v, want %v", order, want)
 	}
+
 	for i := range want {
 		if order[i] != want[i] {
 			t.Fatalf("order %v, want %v", order, want)
 		}
 	}
+
 	if status["install b"] != pluginapi.StatusManual {
 		t.Error("cargo is missing and cannot be bootstrapped, so its action is manual")
 	}
+
 	if status["install a"] != pluginapi.StatusPending {
 		t.Error("npm is provided by an earlier action")
 	}
@@ -96,8 +112,10 @@ func TestOnly(t *testing.T) {
 	reg := plugin.NewRegistry()
 	reg.MustAdd(stub{name: "one"})
 	reg.MustAdd(stub{name: "two"})
+
 	m := manifest.New(manifest.Machine{})
 	m.Items = []manifest.Item{item("one", "a"), item("two", "b")}
+
 	plan, _ := planner.Build(context.Background(), reg, env, m, planner.Options{Only: []string{"two"}})
 	if len(plan.Actions) != 1 || plan.Actions[0].Plugin != "two" {
 		t.Fatalf("got %+v", plan.Actions)

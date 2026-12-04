@@ -1,5 +1,12 @@
 //go:build windows
 
+/**
+ * Copyright (c) Emmanuel Lafenwa.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 package platform
 
 import (
@@ -52,6 +59,7 @@ func (w windows) LocalDataDir() string {
 	if d := os.Getenv("LOCALAPPDATA"); d != "" {
 		return d
 	}
+
 	return filepath.Join(w.Home(), "AppData", "Local")
 }
 
@@ -65,16 +73,19 @@ func (windows) Executables(name string) []string {
 	if filepath.Ext(name) != "" {
 		return []string{name}
 	}
+
 	exts := strings.Split(strings.ToLower(os.Getenv("PATHEXT")), ";")
 	if len(exts) == 0 || exts[0] == "" {
 		exts = []string{".com", ".exe", ".bat", ".cmd"}
 	}
+
 	out := make([]string, 0, len(exts))
 	for _, e := range exts {
 		if e != "" {
 			out = append(out, name+e)
 		}
 	}
+
 	return out
 }
 
@@ -83,13 +94,16 @@ func (windows) UserEnv() ([]EnvVar, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]EnvVar, 0, len(vals))
 	for _, v := range vals {
 		if strings.EqualFold(v.Name, "Path") {
 			continue
 		}
+
 		out = append(out, v)
 	}
+
 	return out, nil
 }
 
@@ -97,12 +111,15 @@ func (windows) SetUserEnv(v EnvVar) error {
 	if err := writeEnvValue(v); err != nil {
 		return err
 	}
+
 	broadcastEnvChange()
+
 	return nil
 }
 
 func (w windows) PathEntries() ([]PathEntry, error) {
 	var out []PathEntry
+
 	for _, scope := range []struct {
 		root syscall.Handle
 		key  string
@@ -115,10 +132,12 @@ func (w windows) PathEntries() ([]PathEntry, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read %s PATH: %w", scope.name, err)
 		}
+
 		for _, v := range vals {
 			if !strings.EqualFold(v.Name, "Path") {
 				continue
 			}
+
 			for _, d := range strings.Split(v.Value, ";") {
 				if d = strings.TrimSpace(d); d != "" {
 					out = append(out, PathEntry{Dir: d, Expanded: w.ExpandVars(d), Scope: scope.name})
@@ -126,6 +145,7 @@ func (w windows) PathEntries() ([]PathEntry, error) {
 			}
 		}
 	}
+
 	return out, nil
 }
 
@@ -134,28 +154,35 @@ func (w windows) AddUserPath(dir string) error {
 	if err != nil {
 		return err
 	}
+
 	current := ""
+
 	for _, v := range vals {
 		if strings.EqualFold(v.Name, "Path") {
 			current = v.Value
 		}
 	}
+
 	entries := SplitPathWindows(current)
 	if slices.ContainsFunc(entries, func(e string) bool { return SamePath("windows", e, dir) }) {
 		return nil
 	}
+
 	entries = append(entries, dir)
+
 	return w.SetUserEnv(EnvVar{Name: "Path", Value: strings.Join(entries, ";"), Expand: true})
 }
 
 // SplitPathWindows splits a registry PATH value on semicolons.
 func SplitPathWindows(v string) []string {
 	var out []string
+
 	for _, p := range strings.Split(v, ";") {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
 	}
+
 	return out
 }
 
@@ -164,10 +191,12 @@ func (w windows) RefreshPath() error {
 	if err != nil {
 		return err
 	}
+
 	dirs := make([]string, 0, len(entries))
 	for _, e := range entries {
 		dirs = append(dirs, e.Expanded)
 	}
+
 	return os.Setenv("PATH", strings.Join(dirs, ";"))
 }
 
@@ -175,16 +204,20 @@ func (windows) ExpandVars(s string) string {
 	if !strings.Contains(s, "%") {
 		return s
 	}
+
 	src, err := syscall.UTF16PtrFromString(s)
 	if err != nil {
 		return s
 	}
+
 	buf := make([]uint16, maxValueDataLen)
 	r, _, _ := procExpandEnvStringsW.Call(uintptr(unsafe.Pointer(src)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+
 	n := int(r)
 	if n == 0 || n > len(buf) {
 		return s
 	}
+
 	return syscall.UTF16ToString(buf[:n])
 }
 
@@ -210,8 +243,10 @@ func (windows) Bootstrap(command string) ([]pluginapi.Action, bool) {
 				Value:       `%LOCALAPPDATA%\mise\shims`,
 			})
 		}
+
 		return actions, true
 	}
+
 	if command == "scoop" {
 		return []pluginapi.Action{{
 			Type:        pluginapi.ActionManual,
@@ -219,22 +254,31 @@ func (windows) Bootstrap(command string) ([]pluginapi.Action, bool) {
 			Provides:    []string{"scoop"},
 		}}, true
 	}
+
 	return nil, false
 }
 
 func (windows) IsElevated() bool {
 	var token syscall.Token
+
 	proc, err := syscall.GetCurrentProcess()
 	if err != nil {
 		return false
 	}
+
 	if err := syscall.OpenProcessToken(proc, syscall.TOKEN_QUERY, &token); err != nil {
 		return false
 	}
+
 	defer token.Close()
-	var elevated uint32
-	var size uint32
+
+	var (
+		elevated uint32
+		size     uint32
+	)
+
 	err = syscall.GetTokenInformation(token, tokenElevation, (*byte)(unsafe.Pointer(&elevated)), uint32(unsafe.Sizeof(elevated)), &size)
+
 	return err == nil && elevated != 0
 }
 
@@ -243,6 +287,7 @@ func readEnvKey(root syscall.Handle, path string) ([]EnvVar, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	var h syscall.Handle
 	if err := syscall.RegOpenKeyEx(root, p, 0, syscall.KEY_READ, &h); err != nil {
 		return nil, err
@@ -251,11 +296,15 @@ func readEnvKey(root syscall.Handle, path string) ([]EnvVar, error) {
 
 	name := make([]uint16, maxValueNameLen)
 	data := make([]uint16, maxValueDataLen+1)
+
 	var out []EnvVar
+
 	for i := uint32(0); ; i++ {
 		nameLen := uint32(len(name))
 		dataLen := uint32(len(data) * 2)
+
 		var typ uint32
+
 		r, _, _ := procRegEnumValueW.Call(
 			uintptr(h), uintptr(i),
 			uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&nameLen)),
@@ -265,18 +314,22 @@ func readEnvKey(root syscall.Handle, path string) ([]EnvVar, error) {
 		if syscall.Errno(r) == errNoMoreItems {
 			break
 		}
+
 		if r != 0 {
 			return out, syscall.Errno(r)
 		}
+
 		if typ != regSZ && typ != regExpandSZ {
 			continue
 		}
+
 		out = append(out, EnvVar{
 			Name:   syscall.UTF16ToString(name[:nameLen]),
 			Value:  syscall.UTF16ToString(data[:dataLen/2]),
 			Expand: typ == regExpandSZ,
 		})
 	}
+
 	return out, nil
 }
 
@@ -284,27 +337,33 @@ func writeEnvValue(v EnvVar) error {
 	if v.Name == "" {
 		return errors.New("environment variable name is empty")
 	}
+
 	key, err := syscall.UTF16PtrFromString(userEnvKey)
 	if err != nil {
 		return err
 	}
+
 	var h syscall.Handle
 	if err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, key, 0, syscall.KEY_SET_VALUE, &h); err != nil {
 		return err
 	}
 	defer syscall.RegCloseKey(h)
+
 	name, err := syscall.UTF16PtrFromString(v.Name)
 	if err != nil {
 		return err
 	}
+
 	data, err := syscall.UTF16FromString(v.Value)
 	if err != nil {
 		return err
 	}
+
 	typ := uint32(regSZ)
 	if v.Expand {
 		typ = regExpandSZ
 	}
+
 	r, _, _ := procRegSetValueExW.Call(
 		uintptr(h), uintptr(unsafe.Pointer(name)), 0, uintptr(typ),
 		uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2),
@@ -312,6 +371,7 @@ func writeEnvValue(v EnvVar) error {
 	if r != 0 {
 		return syscall.Errno(r)
 	}
+
 	return nil
 }
 
@@ -319,6 +379,7 @@ func writeEnvValue(v EnvVar) error {
 // changed, the same way the System Properties dialog does.
 func broadcastEnvChange() {
 	msg, _ := syscall.UTF16PtrFromString("Environment")
+
 	var result uintptr
 	procSendMessageTimeoutW.Call(
 		hwndBroadcast, wmSettingChange, 0, uintptr(unsafe.Pointer(msg)),
