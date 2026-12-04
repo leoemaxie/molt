@@ -12,7 +12,6 @@
 package gui
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -27,6 +26,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -85,6 +85,9 @@ func (s *Server) Handler() http.Handler { return s.routes(false) }
 // to carry it.
 func (s *Server) NativeHandler() http.Handler { return s.routes(true) }
 
+// tokenMeta matches the empty token tag in index.html however it is formatted.
+var tokenMeta = regexp.MustCompile(`<meta name="molt-token" content=""\s*/?>`)
+
 var nativeHosts = []string{"127.0.0.1", "localhost", "::1", "[::1]", "wails.localhost", "wails"}
 var browserHosts = []string{"127.0.0.1", "localhost", "::1", "[::1]"}
 
@@ -95,7 +98,7 @@ func (s *Server) routes(native bool) http.Handler {
 	static := noStore(http.FileServerFS(sub))
 	if native {
 		index, _ := fs.ReadFile(sub, "index.html")
-		index = bytes.Replace(index, []byte(`<meta name="molt-token" content="">`), []byte(`<meta name="molt-token" content="`+s.token+`">`), 1)
+		index = tokenMeta.ReplaceAllLiteral(index, []byte(`<meta name="molt-token" content="`+s.token+`" />`))
 		page := func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")

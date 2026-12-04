@@ -1,26 +1,26 @@
 # Molt native window
 
-The same interface as `molt gui`, in its own window instead of a browser tab. It is about 50 lines: the page and the engine are shared, so the two cannot differ. It uses [Wails](https://wails.io) v2, which draws the page with WebView2 on Windows (already part of Windows 10 and 11) and needs no bundled browser.
+The same interface as `molt gui`, in its own window instead of a browser tab. It is about 50 lines: the page and the engine are shared, so the two cannot differ. It uses [Wails](https://wails.io) v3, which draws the page with WebView2 on Windows (already part of Windows 10 and 11), WKWebView on macOS and WebKitGTK on Linux, and needs no bundled browser.
 
 This folder is a separate Go module so that Wails and its dependencies never reach the main Molt build or the command line binary.
 
 ## Build on Windows
 
-Requires Go 1.24 or later. No C compiler is needed on Windows.
+Requires Go 1.26 or later. No C compiler is needed on Windows.
 
 ```sh
 cd gui/native
 go mod tidy
-go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
+go build -tags production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
 ```
 
-`-H windowsgui` stops a console window opening behind the app. The Wails command line tool (`wails build`) also works if you prefer it; it runs the same compile with the same tags.
+`-H windowsgui` stops a console window opening behind the app. The Wails command line tool (`wails3 build`) also works if you prefer it.
 
 On macOS and Linux the same command works with the Wails platform requirements (WebKitGTK on Linux), without `-H windowsgui`.
 
 ## Status
 
-Written but not yet built or run: the environment that produced it could not download Wails, so this module has not been compiled. Expect the first build to need small fixes. The pieces it depends on are tested: `Server.NativeHandler` (token delivery and host checks) has unit tests, and the pages are exercised in a real browser.
+Built and run on Windows 11 with Wails v3.1.0 and WebView2 158: the window loads the page, its scripts and styles, and the token protected API from the in process handler under `wails.localhost`. `Server.NativeHandler` (token delivery and host checks) has unit tests, and the pages are exercised in a real browser. macOS and Linux builds compile through the same code but have not been run yet.
 
 ## How it differs from `molt gui`
 

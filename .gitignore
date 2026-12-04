@@ -4,3 +4,4 @@
 /molt-bundle/
 *.test
 coverage.out
+/gui/native/molt-gui*
