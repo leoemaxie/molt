@@ -20,7 +20,8 @@ import (
 )
 
 // Handler is implemented by an executable plugin written in Go. Implement
-// any of Detector, Collector, Planner and Doctor to add capabilities.
+// any of Detector, Collector (or CaptureCollector), Planner, Doctor and
+// Sharer to add capabilities.
 type Handler interface {
 	Info() Info
 }
@@ -33,6 +34,20 @@ type Detector interface {
 // Collector returns the items found on this machine.
 type Collector interface {
 	Collect(ctx context.Context, req Request) ([]manifest.Item, error)
+}
+
+// CaptureCollector is a Collector that also asks the core to copy
+// configuration files into the bundle. Implement it instead of Collector.
+// Plan copy actions for those items with Source set to the item's
+// artifact path and Target starting with "~/".
+type CaptureCollector interface {
+	CollectWithCaptures(ctx context.Context, req Request) ([]manifest.Item, []Capture, error)
+}
+
+// Sharer offers folders, such as package caches, for the local network
+// transfer.
+type Sharer interface {
+	Shares(ctx context.Context, req Request) ([]ShareSpec, error)
 }
 
 // Planner proposes actions that recreate req.Items on this machine.
@@ -80,7 +95,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out io.Writer, h Hand
 
 func handle(ctx context.Context, args []string, in io.Reader, h Handler) (Response, error) {
 	if len(args) != 1 {
-		return Response{}, errors.New("usage: <plugin> describe|detect|collect|plan|doctor")
+		return Response{}, errors.New("usage: <plugin> describe|detect|collect|plan|doctor|shares")
 	}
 
 	method := args[0]
@@ -118,12 +133,25 @@ func handle(ctx context.Context, args []string, in io.Reader, h Handler) (Respon
 		found, err = d.Detect(ctx, req)
 		resp.Detected = &found
 	case MethodCollect:
+		if c, ok := h.(CaptureCollector); ok {
+			resp.Items, resp.Captures, err = c.CollectWithCaptures(ctx, req)
+
+			break
+		}
+
 		c, ok := h.(Collector)
 		if !ok {
 			return resp, errors.New("collect not supported")
 		}
 
 		resp.Items, err = c.Collect(ctx, req)
+	case MethodShares:
+		s, ok := h.(Sharer)
+		if !ok {
+			return resp, errors.New("shares not supported")
+		}
+
+		resp.Shares, err = s.Shares(ctx, req)
 	case MethodPlan:
 		p, ok := h.(Planner)
 		if !ok {
@@ -151,7 +179,8 @@ func capabilities(h Handler) []Capability {
 		caps = append(caps, CapDetect)
 	}
 
-	if _, ok := h.(Collector); ok {
+	_, collects := h.(Collector)
+	if _, captures := h.(CaptureCollector); collects || captures {
 		caps = append(caps, CapCollect)
 	}
 
@@ -161,6 +190,10 @@ func capabilities(h Handler) []Capability {
 
 	if _, ok := h.(Doctor); ok {
 		caps = append(caps, CapDoctor)
+	}
+
+	if _, ok := h.(Sharer); ok {
+		caps = append(caps, CapShare)
 	}
 
 	return caps
