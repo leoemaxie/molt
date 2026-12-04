@@ -120,3 +120,27 @@ func TestFallbackWhenExactVersionIsGone(t *testing.T) {
 		t.Error("fallback did not run")
 	}
 }
+
+func TestElevatedActionsRunThroughThePlatform(t *testing.T) {
+	env, pf, rn := plugintest.Env(t, "linux")
+	pf.Sudo = "sudo"
+	rn.Set("sudo apt-get install -y jq", "")
+	rn.Paths["apt-get"] = "/usr/bin/apt-get"
+
+	actions := []pluginapi.Action{
+		{ID: "a", Type: pluginapi.ActionExec, Status: pluginapi.StatusPending, Description: "jq", Command: []string{"apt-get", "install", "-y", "jq"}, Requires: []string{"apt-get"}, Elevated: true},
+	}
+
+	res, err := executor.Run(context.Background(), env, actions, executor.Options{})
+	if err != nil || res.Done != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+
+	if !rn.Called("sudo apt-get install -y jq") {
+		t.Errorf("calls = %v", rn.Calls)
+	}
+
+	if pf.Finished != 1 {
+		t.Errorf("FinishApply called %d times", pf.Finished)
+	}
+}

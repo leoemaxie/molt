@@ -1,0 +1,23 @@
+# Packages installed with dnf on Fedora, RHEL and their derivatives.
+api = 1
+name = "dnf"
+version = "0.1.0"
+description = "Packages installed with dnf (Fedora, RHEL)"
+homepage = "https://github.com/rpm-software-management/dnf5"
+platforms = ["linux"]
+priority = 10
+
+[detect]
+any_command = ["dnf"]
+
+[[collect]]
+kind = "package"
+command = ["dnf", "repoquery", "--userinstalled", "--queryformat", "%{name}\n"]
+pattern = '^(?P<name>[A-Za-z0-9][A-Za-z0-9+._-]*)\s*$'
+per_line = true
+source = "dnf"
+
+[install.package]
+command = ["dnf", "install", "-y", "{name}"]
+requires = ["dnf"]
+elevated = true

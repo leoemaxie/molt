@@ -71,3 +71,21 @@ func LANAddresses() []string {
 
 	return out
 }
+
+// ResolveShareDest decides where a share lands when the sharing computer may
+// run another operating system. On the same system the recorded path is
+// used. Across systems the share goes where this machine's own plugin keeps
+// it (local maps share names to "~/" paths); a share with no local
+// counterpart is refused, because its files would mean nothing here.
+func ResolveShareDest(home string, s ShareInfo, serverOS, localOS string, local map[string]string) (string, error) {
+	if serverOS == "" || serverOS == localOS {
+		return ShareDest(home, s.Path)
+	}
+
+	p, ok := local[s.Name]
+	if !ok {
+		return "", fmt.Errorf("share %s comes from %s and has no place on %s", s.Name, serverOS, localOS)
+	}
+
+	return ShareDest(home, p)
+}

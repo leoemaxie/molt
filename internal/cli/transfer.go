@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -246,6 +247,16 @@ func pullCommand() command {
 					return err
 				}
 
+				// Across operating systems, caches go where this machine's
+				// plugins keep them.
+				var localShares map[string]string
+
+				if info.OS != "" && info.OS != runtime.GOOS {
+					if eng, err := a.engine(ctx, ""); err == nil {
+						localShares = eng.LocalShares(ctx)
+					}
+				}
+
 				out.Shares = nil
 
 				var failed bool
@@ -263,7 +274,7 @@ func pullCommand() command {
 					if s.Name == peer.BundleShare && *to == "" {
 						dest = *bundle
 					} else if *to == "" {
-						if dest, err = peer.ShareDest(home, s.Path); err != nil {
+						if dest, err = peer.ResolveShareDest(home, s, info.OS, runtime.GOOS, localShares); err != nil {
 							fmt.Fprintf(a.stderr, "%s skipping %s: %v\n", a.style.Yellow("note:"), s.Name, err)
 
 							failed = true

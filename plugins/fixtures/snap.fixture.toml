@@ -1,0 +1,28 @@
+plugin = "snap"
+name = "snaps on ubuntu"
+os = "linux"
+
+[[command]]
+line = "snap list"
+stdout = """
+Name               Version          Rev    Tracking         Publisher   Notes
+code               1.96.0           180    latest/stable    vscode**    classic
+core22             20241119         1722   latest/stable    canonical** base
+firefox            133.0-3          5361   latest/stable/…  mozilla**   -
+snapd              2.66.1           23258  latest/stable    canonical** snapd
+"""
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:snap:code"
+version = "1.96.0"
+[[expect.item]]
+id = "package:snap:firefox"
+version = "133.0-3"
+
+[[plan]]
+kind = "package"
+name = "slack"
+command = ["snap", "install", "--classic", "slack"]

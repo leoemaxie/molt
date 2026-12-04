@@ -1,0 +1,28 @@
+# Applications installed with snap on Ubuntu and other Linux systems.
+api = 1
+name = "snap"
+version = "0.1.0"
+description = "Applications installed with snap"
+homepage = "https://snapcraft.io"
+platforms = ["linux"]
+priority = 13
+
+[detect]
+any_command = ["snap"]
+
+# Rows of "snap list": name version rev tracking publisher notes. The header
+# row has no revision number, so it never matches.
+[[collect]]
+kind = "package"
+command = ["snap", "list"]
+pattern = '^(?P<name>[a-z0-9][a-z0-9-]*)\s+(?P<version>\S+)\s+\d+\s'
+per_line = true
+source = "snapcraft"
+exclude = ["bare", "core", "core18", "core20", "core22", "core24", "snapd", "snapd-desktop-integration", "snap-store", "firmware-updater", "gtk-common-themes", "gnome-3-28-1804", "gnome-3-34-1804", "gnome-3-38-2004", "gnome-42-2204", "gnome-46-2404", "kf5-5-108-qt-5-15-10-core22", "mesa-2404"]
+
+# --classic is ignored for strictly confined snaps and needed by classic
+# ones such as code and go.
+[install.package]
+command = ["snap", "install", "--classic", "{name}"]
+requires = ["snap"]
+elevated = true

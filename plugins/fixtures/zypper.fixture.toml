@@ -1,0 +1,27 @@
+plugin = "zypper"
+name = "opensuse with packages installed by hand"
+os = "linux"
+
+[[command]]
+line = "zypper --quiet --no-refresh packages --userinstalled"
+stdout = """
+S  | Repository | Name | Version     | Arch
+---+------------+------+-------------+-------
+i+ | repo-oss   | git  | 2.47.1-1.1  | x86_64
+i+ | repo-oss   | vim  | 9.1.0836-1.1 | x86_64
+"""
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:zypper:git"
+version = "2.47.1-1.1"
+[[expect.item]]
+id = "package:zypper:vim"
+version = "9.1.0836-1.1"
+
+[[plan]]
+kind = "package"
+name = "ShellCheck"
+command = ["zypper", "--non-interactive", "install", "ShellCheck"]

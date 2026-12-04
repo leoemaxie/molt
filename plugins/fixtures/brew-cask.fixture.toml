@@ -1,0 +1,22 @@
+plugin = "brew-cask"
+name = "homebrew applications on a mac"
+os = "darwin"
+
+[[command]]
+line = "brew list --cask --versions"
+stdout = "firefox 133.0\nvisual-studio-code 1.96.0\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:brew-cask:firefox"
+version = "133.0"
+[[expect.item]]
+id = "package:brew-cask:visual-studio-code"
+version = "1.96.0"
+
+[[plan]]
+kind = "package"
+name = "slack"
+command = ["brew", "install", "--cask", "slack"]

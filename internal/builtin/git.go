@@ -92,6 +92,10 @@ func (Git) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, error
 			attrs["multi"] = "true"
 		}
 
+		if gitOSSpecific(key, vals) {
+			attrs["os"] = env.Platform.OS()
+		}
+
 		items = append(items, manifest.Item{
 			ID: manifest.ItemID(manifest.KindConfig, "git", key), Kind: manifest.KindConfig,
 			Name: key, Plugin: "git", Include: true, Attrs: attrs,
@@ -174,4 +178,24 @@ func gitAction(it manifest.Item, key, value string, add bool) pluginapi.Action {
 		Description: fmt.Sprintf("Set git %s = %s", key, value),
 		Command:     cmd, Requires: []string{"git"},
 	}
+}
+
+// osSpecificGitKeys hold values that depend on the operating system: line
+// ending conversion, the credential store, and file mode tracking.
+var osSpecificGitKeys = []string{"core.autocrlf", "core.filemode", "core.symlinks", "credential.helper", "core.fscache", "core.longpaths"}
+
+// gitOSSpecific reports whether a setting belongs to this operating system:
+// a key that differs by system, or a value naming an absolute program path
+// such as C:/Program Files/... or /usr/bin/... A move to another operating
+// system turns such settings into manual steps.
+func gitOSSpecific(key string, vals []string) bool {
+	if slices.Contains(osSpecificGitKeys, strings.ToLower(key)) {
+		return true
+	}
+
+	return slices.ContainsFunc(vals, func(v string) bool {
+		v = strings.Trim(v, `"' `)
+
+		return windowsDrive.MatchString(v) || strings.HasPrefix(v, "/")
+	})
 }

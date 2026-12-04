@@ -75,6 +75,16 @@ type Platform interface {
 	Bootstrap(command string) ([]pluginapi.Action, bool)
 	// IsElevated reports whether Molt runs with administrator rights.
 	IsElevated() bool
+	// ElevateCommand returns the command line that runs cmd with
+	// administrator rights: sudo on Unix, unchanged on Windows, where
+	// installers ask for elevation themselves.
+	ElevateCommand(cmd []string) []string
+}
+
+// Finisher is implemented by platforms with work to do once an apply ends,
+// such as making sure shell profiles still load the variables Molt set.
+type Finisher interface {
+	FinishApply() error
 }
 
 // Current returns the adapter for the running operating system.

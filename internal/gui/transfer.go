@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -216,7 +217,7 @@ func (s *Server) handlePullList(w http.ResponseWriter, r *http.Request) {
 		o := pullOffer{ShareInfo: sh}
 		if sh.Name == peer.BundleShare {
 			o.Dest = s.bundleDest(req.Bundle)
-		} else if o.Dest, err = peer.ShareDest(home, sh.Path); err != nil {
+		} else if o.Dest, err = peer.ResolveShareDest(home, sh, info.OS, runtime.GOOS, s.localShares(ctx)); err != nil {
 			o.Dest, o.Error = "", err.Error()
 		}
 
@@ -276,7 +277,7 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 			if sh.Name == peer.BundleShare {
 				dest = s.bundleDest(req.Bundle)
 			} else {
-				dest, err = peer.ShareDest(home, sh.Path)
+				dest, err = peer.ResolveShareDest(home, sh, info.OS, runtime.GOOS, s.localShares(ctx))
 			}
 
 			if err != nil {

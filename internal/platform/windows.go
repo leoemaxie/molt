@@ -258,6 +258,10 @@ func (windows) Bootstrap(command string) ([]pluginapi.Action, bool) {
 	return nil, false
 }
 
+// ElevateCommand returns cmd unchanged: winget and other Windows installers
+// show the UAC prompt themselves.
+func (windows) ElevateCommand(cmd []string) []string { return cmd }
+
 func (windows) IsElevated() bool {
 	var token syscall.Token
 

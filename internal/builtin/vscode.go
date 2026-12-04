@@ -100,7 +100,7 @@ func (VSCode) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, er
 				continue
 			}
 
-			items = append(items, it)
+			items = append(items, withBase(it, baseConfig, "Code/User/"+f))
 		}
 	}
 
@@ -117,7 +117,7 @@ func (VSCode) Collect(ctx context.Context, env *plugin.Env) ([]manifest.Item, er
 			continue
 		}
 
-		items = append(items, it)
+		items = append(items, withBase(it, baseConfig, "Code/User/snippets/"+s.Name()))
 	}
 
 	return items, errors.Join(errs...)

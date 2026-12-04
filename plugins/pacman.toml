@@ -1,0 +1,24 @@
+# Packages installed with pacman on Arch Linux and its derivatives.
+api = 1
+name = "pacman"
+version = "0.1.0"
+description = "Packages installed with pacman (Arch Linux)"
+homepage = "https://wiki.archlinux.org/title/Pacman"
+platforms = ["linux"]
+priority = 10
+
+[detect]
+any_command = ["pacman"]
+
+# Explicitly installed packages with their versions.
+[[collect]]
+kind = "package"
+command = ["pacman", "-Qe"]
+pattern = '^(?P<name>[a-z0-9@._+-]+)\s+(?P<version>\S+)\s*$'
+per_line = true
+source = "pacman"
+
+[install.package]
+command = ["pacman", "-S", "--needed", "--noconfirm", "{name}"]
+requires = ["pacman"]
+elevated = true

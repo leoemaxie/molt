@@ -102,11 +102,12 @@ func fileActions(env *plugin.Env, pluginName string, items []manifest.Item) []pl
 		switch {
 		case it.Kind == manifest.KindConfig && it.Artifact != nil && it.Attrs["target"] != "":
 			src := env.BundlePath(it.Artifact.Path)
-			dst := fsutil.ExpandHome(it.Attrs["target"], env.Home())
+			target := localTarget(env, it)
+			dst := fsutil.ExpandHome(target, env.Home())
 			a := pluginapi.Action{
 				Plugin: pluginName, ItemID: it.ID, Type: pluginapi.ActionCopy, Status: pluginapi.StatusPending,
-				Description: fmt.Sprintf("Copy %s to %s", it.Name, it.Attrs["target"]),
-				Source:      it.Artifact.Path, Target: it.Attrs["target"],
+				Description: fmt.Sprintf("Copy %s to %s", it.Name, target),
+				Source:      it.Artifact.Path, Target: target,
 			}
 
 			switch {
@@ -123,6 +124,44 @@ func fileActions(env *plugin.Env, pluginName string, items []manifest.Item) []pl
 	}
 
 	return out
+}
+
+// Places a captured file can be relative to, so it lands where the new
+// machine's operating system keeps it.
+const (
+	baseConfig = "config" // Platform.ConfigDir: %APPDATA%, ~/.config, ~/Library/Application Support
+)
+
+// withBase records that a captured file lives at rel under base, so a move
+// to another operating system puts it in that system's folder.
+func withBase(it manifest.Item, base, rel string) manifest.Item {
+	if it.Kind == manifest.KindConfig {
+		it.Attrs["base"], it.Attrs["rel"] = base, rel
+	}
+
+	return it
+}
+
+// onlyOn marks an item as meaningful on one operating system only. The
+// planner turns it into a manual step elsewhere.
+func onlyOn(it manifest.Item, goos string) manifest.Item {
+	if it.Attrs == nil {
+		it.Attrs = map[string]string{}
+	}
+
+	it.Attrs["os"] = goos
+
+	return it
+}
+
+// localTarget is where a captured file goes on this machine: its recorded
+// "~/" target, or base/rel resolved for this operating system.
+func localTarget(env *plugin.Env, it manifest.Item) string {
+	if it.Attrs["base"] == baseConfig && it.Attrs["rel"] != "" {
+		return fsutil.ContractHome(filepath.Join(env.Platform.ConfigDir(), filepath.FromSlash(it.Attrs["rel"])), env.Home())
+	}
+
+	return it.Attrs["target"]
 }
 
 func secretAction(env *plugin.Env, pluginName string, it manifest.Item) pluginapi.Action {

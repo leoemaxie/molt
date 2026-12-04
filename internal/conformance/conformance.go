@@ -361,13 +361,26 @@ func checkPlans(ctx context.Context, pl plugin.Planner, f Fixture, name string, 
 			continue
 		}
 
-		if len(actions) != 1 {
-			add("plan %s: got %d actions, want 1", pc.Name, len(actions))
+		// A plugin may put one preparing step, such as refreshing package
+		// lists, before its installs; it belongs to no item.
+		var own []pluginapi.Action
+
+		for _, a := range actions {
+			switch {
+			case a.ItemID == it.ID:
+				own = append(own, a)
+			case a.ItemID != "" || a.Type != pluginapi.ActionExec:
+				add("plan %s: unexpected action %q", pc.Name, a.Description)
+			}
+		}
+
+		if len(own) != 1 {
+			add("plan %s: got %d actions for the item, want 1", pc.Name, len(own))
 
 			continue
 		}
 
-		a := actions[0]
+		a := own[0]
 
 		wantType := pc.Type
 		if wantType == "" {
