@@ -10,6 +10,8 @@ Guidance for AI agents and scripts that **use** Molt, and for agents that **work
 2. Never run `molt apply --yes` unless the user approved the plan. Run `molt plan --json` first, show the user the pending actions, then apply.
 3. Treat `status: "manual"` actions as tasks for the user. Molt cannot do them, by design (for example copying SSH keys).
 4. To change what moves, edit `molt.toml`: set `include = false` on an item. Validate edits against `molt schema` before running `plan`.
+5. A bundle from another operating system is fine: `plan` translates it. Actions whose description ends in "(was winget Git.Git)" were translated; manual actions explain what could not move. Show both to the user.
+6. On Linux and macOS, actions with `"elevated": true` run through `sudo`. Without a terminal Molt uses `sudo -n`, which fails unless the user has run `sudo -v` recently or Molt runs as root. Tell the user before applying; never ask for their password.
 
 ### Commands
 
@@ -24,7 +26,7 @@ Guidance for AI agents and scripts that **use** Molt, and for agents that **work
 | `molt plugins search [QUERY] --json` | Search registries | No |
 | `molt plugins install NAME[@VERSION] --json --yes [--registry SRC] [--trust-key KEY]` | Install a plugin and pin it in `plugins.lock` | Writes the plugin folder |
 | `molt plugins update --json --yes` / `remove NAME` / `verify` / `sync --bundle DIR --yes` | Manage installed plugins | Writes the plugin folder |
-| `molt serve --json [-bundle DIR] [-shares a,b] [-no-bundle] [-port N]` | Share the bundle and its cache folders on the local network until stopped. Prints addresses and a pairing code (`molt.serve.v1`) | Opens a network port; read only |
+| `molt serve --json [-bundle DIR] [-shares a,b] [-no-bundle] [-port N] [-listen ADDR]` | Share the bundle and its cache folders on the local network until stopped. Prints addresses and a pairing code (`molt.serve.v1`) | Opens a network port; read only |
 | `molt pull --json [-find] [-list] [-dry-run] [-shares a,b] [-bundle DIR] [-no-bundle] [-to DIR] [ADDRESS] CODE` | Fetch the bundle and shares from a computer running `serve` (`molt.pull.v1`). Without an address it looks on the network; it refuses to guess between several computers. `-find` lists them. Exit 4 if any file failed | Writes cache folders under the home folder |
 | `molt gui [-no-open]` | Local web interface for people. Agents should use the commands above, not this | Only what the person approves in it |
 | `molt schema` | Print the manifest JSON Schema | No |
@@ -44,7 +46,7 @@ On failure:
 { "schema": "molt.error.v1", "ok": false, "error": { "code": "usage", "message": "..." } }
 ```
 
-Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
+Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
 
 ### Exit codes
 
@@ -73,6 +75,9 @@ molt apply --json --yes                           # after the user approves
 - Before you finish: `gofmt -l .` prints nothing, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -race ./...` all pass.
 - Plugins never change the machine. They return `pluginapi.Action` values; only `internal/executor` executes.
 - Never write secret values to a manifest, a bundle, a log or a test fixture. Use `internal/secrets` and the `plugin.Env.Capture` helper, which refuses files that hold secrets.
-- Prefer a declarative plugin in `plugins/` over Go code for a new language or tool. Add a fixture in `plugins/fixtures/` and run `make registry`.
+- Prefer a declarative plugin in `plugins/` over Go code for a new language, tool or package manager. Add a fixture in `plugins/fixtures/` and run `make registry`. A package manager also gets a column in `internal/catalog/packages.toml`; see `docs/PLATFORMS.md`.
+- Never key behaviour on the operating system outside `internal/platform`, plugins' `platforms`, and the catalog. Mark items that only make sense on one system with `attrs.os`.
+- Catalog names must exist in the live repositories: `go run ./scripts/catalogcheck -manager NAME`.
+- `pkg/manifest/testdata` and `pkg/pluginapi/testdata` freeze the 1.0 contracts. Only additive changes may update them (`-update`); see `docs/COMPATIBILITY.md`.
 - A non interactive `plugins install` without `--yes` exits 2 when the plugin is executable or the source is unsigned. Never add `--allow-unsigned` or `--trust-key` on your own; ask the user.
 - Tests use `internal/plugin/plugintest` (fake platform, fake runner, temporary home). Do not touch the real home directory or registry in tests.

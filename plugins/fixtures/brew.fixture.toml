@@ -1,0 +1,24 @@
+plugin = "brew"
+name = "homebrew formulae on a mac"
+os = "darwin"
+
+[[command]]
+line = "brew leaves --installed-on-request"
+stdout = "gh\nhashicorp/tap/terraform\npostgresql@17\nripgrep\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:brew:gh"
+[[expect.item]]
+id = "package:brew:hashicorp/tap/terraform"
+[[expect.item]]
+id = "package:brew:postgresql@17"
+[[expect.item]]
+id = "package:brew:ripgrep"
+
+[[plan]]
+kind = "package"
+name = "jq"
+command = ["brew", "install", "--formula", "jq"]

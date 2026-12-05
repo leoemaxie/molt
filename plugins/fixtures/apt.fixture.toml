@@ -1,0 +1,26 @@
+plugin = "apt"
+name = "ubuntu with packages installed by hand"
+os = "linux"
+
+[[command]]
+line = "apt-mark showmanual"
+stdout = "build-essential\ncurl\ngit\nlibssl-dev\npython3.12-venv\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:apt:build-essential"
+[[expect.item]]
+id = "package:apt:curl"
+[[expect.item]]
+id = "package:apt:git"
+[[expect.item]]
+id = "package:apt:libssl-dev"
+[[expect.item]]
+id = "package:apt:python3.12-venv"
+
+[[plan]]
+kind = "package"
+name = "ripgrep"
+command = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "ripgrep"]

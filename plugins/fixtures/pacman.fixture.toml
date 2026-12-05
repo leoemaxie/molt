@@ -1,0 +1,25 @@
+plugin = "pacman"
+name = "arch with explicit packages"
+os = "linux"
+
+[[command]]
+line = "pacman -Qe"
+stdout = "base 3-2\ngit 2.47.1-1\nneovim 0.10.2-1\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:pacman:base"
+version = "3-2"
+[[expect.item]]
+id = "package:pacman:git"
+version = "2.47.1-1"
+[[expect.item]]
+id = "package:pacman:neovim"
+version = "0.10.2-1"
+
+[[plan]]
+kind = "package"
+name = "github-cli"
+command = ["pacman", "-S", "--needed", "--noconfirm", "github-cli"]

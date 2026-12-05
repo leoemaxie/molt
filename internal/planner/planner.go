@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/leoemaxie/molt/internal/catalog"
 	"github.com/leoemaxie/molt/internal/plugin"
 	"github.com/leoemaxie/molt/pkg/manifest"
 	"github.com/leoemaxie/molt/pkg/pluginapi"
@@ -54,22 +55,50 @@ func (p *Plan) Pending() []pluginapi.Action {
 // Options narrow a plan.
 type Options struct {
 	Only []string // plugin names; empty means all
+	// Catalog maps packages between managers; nil means the bundled one.
+	Catalog *catalog.Catalog
 }
 
 // Build asks each plugin to plan its included items, in plugin priority
 // order, then adds bootstrap actions for missing prerequisites.
+//
+// Items move between operating systems in two ways before plugins see them.
+// An item marked for one operating system (attrs.os) becomes a manual step
+// elsewhere. A package whose manager cannot run here, or is missing and
+// cannot be installed, is translated through the package catalog to the most
+// preferred manager on this machine: winget "Git.Git" becomes apt "git".
 func Build(ctx context.Context, reg *plugin.Registry, env *plugin.Env, m *manifest.Manifest, opts Options) (*Plan, error) {
 	plan := &Plan{}
-	byPlugin := manifest.ByPlugin(m.Included())
 	goos := env.Platform.OS()
 
+	cat := opts.Catalog
+	if cat == nil {
+		cat = catalog.Default()
+	}
+
+	var items []manifest.Item
+
+	for _, it := range m.Included() {
+		if len(opts.Only) == 0 || slices.Contains(opts.Only, it.Plugin) {
+			items = append(items, it)
+		}
+	}
+
+	items, early := localize(items, goos)
+	plan.Actions = append(plan.Actions, early...)
+
+	tr := newTranslator(ctx, reg, env, cat)
+	items, early = tr.translate(items)
+	plan.Actions = append(plan.Actions, early...)
+
+	byPlugin := manifest.ByPlugin(items)
 	handled := map[string]bool{}
 
 	for _, e := range reg.List() {
 		name := e.Plugin.Info().Name
 
 		items := byPlugin[name]
-		if len(items) == 0 || (len(opts.Only) > 0 && !slices.Contains(opts.Only, name)) {
+		if len(items) == 0 {
 			continue
 		}
 
@@ -100,20 +129,247 @@ func Build(ctx context.Context, reg *plugin.Registry, env *plugin.Env, m *manife
 				continue
 			}
 
+			if from := tr.from[a.ItemID]; from != "" {
+				a.Description += " (was " + from + ")"
+			}
+
 			plan.Actions = append(plan.Actions, a)
 		}
 	}
 
 	for name, items := range byPlugin {
-		if !handled[name] && (len(opts.Only) == 0 || slices.Contains(opts.Only, name)) {
+		if !handled[name] {
 			plan.Actions = append(plan.Actions, manualAll(name, items, fmt.Sprintf("plugin %s is not installed", name))...)
 		}
 	}
 
-	bootstrap(env, plan)
+	bootstrap(ctx, env, tr, plan)
 	assignIDs(plan)
 
 	return plan, nil
+}
+
+// localize turns items made for another operating system into manual steps.
+// A plugin marks such an item with attrs.os, for example a PowerShell
+// profile or a Git setting that names a Windows program.
+func localize(items []manifest.Item, goos string) ([]manifest.Item, []pluginapi.Action) {
+	var (
+		keep  []manifest.Item
+		early []pluginapi.Action
+	)
+
+	for _, it := range items {
+		only := it.Attrs["os"]
+		if only == "" || only == goos {
+			keep = append(keep, it)
+
+			continue
+		}
+
+		early = append(early, pluginapi.Action{
+			Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
+			Description: fmt.Sprintf("Recreate %s %s by hand if you need it here", it.Kind, it.Name),
+			Reason:      fmt.Sprintf("it was made for %s", osName(only)),
+		})
+	}
+
+	return keep, early
+}
+
+// osName is the name people use for a GOOS value.
+func osName(goos string) string {
+	switch goos {
+	case "windows":
+		return "Windows"
+	case "darwin":
+		return "macOS"
+	case "linux":
+		return "Linux"
+	}
+
+	return goos
+}
+
+// translator moves packages to the managers available on this machine.
+type translator struct {
+	ctx  context.Context
+	reg  *plugin.Registry
+	env  *plugin.Env
+	cat  *catalog.Catalog
+	goos string
+
+	present map[string]bool   // manager name -> detected here
+	from    map[string]string // translated item ID -> "winget Git.Git"
+}
+
+func newTranslator(ctx context.Context, reg *plugin.Registry, env *plugin.Env, cat *catalog.Catalog) *translator {
+	return &translator{ctx: ctx, reg: reg, env: env, cat: cat, goos: env.Platform.OS(), present: map[string]bool{}, from: map[string]string{}}
+}
+
+// runs reports whether the named plugin is loaded and supports this OS.
+func (t *translator) runs(name string) bool {
+	e, ok := t.reg.Get(name)
+
+	return ok && e.Plugin.Info().Supports(t.goos)
+}
+
+// detected reports whether a manager's plugin runs here and finds its tool.
+func (t *translator) detected(name string) bool {
+	if v, ok := t.present[name]; ok {
+		return v
+	}
+
+	ok := false
+
+	if e, found := t.reg.Get(name); found && e.Plugin.Info().Supports(t.goos) {
+		if d, isDet := plugin.As[plugin.Detector](e.Plugin, pluginapi.CapDetect); isDet {
+			ok, _ = d.Detect(t.ctx, t.env)
+		} else {
+			ok = true
+		}
+	}
+
+	t.present[name] = ok
+
+	return ok
+}
+
+// installable reports whether a missing manager can be set up by the
+// platform, for example Homebrew through a reminder on macOS. Only the
+// system's main manager counts (its first preference, and managers that
+// run the same program, as brew-cask runs brew): Molt suggests installing
+// Homebrew on a Mac, not on Linux where the distribution has its own.
+func (t *translator) installable(name string) bool {
+	m, ok := t.cat.Manager(name)
+	if !ok || !t.runs(name) {
+		return false
+	}
+
+	prefer := t.cat.Preferred(t.goos)
+	if len(prefer) == 0 {
+		return false
+	}
+
+	if first, _ := t.cat.Manager(prefer[0]); first.Command != m.Command {
+		return false
+	}
+
+	_, ok = t.env.Platform.Bootstrap(m.Command)
+
+	return ok
+}
+
+func (t *translator) choose(p catalog.Package) (catalog.Choice, bool) {
+	if c, ok := t.cat.Choose(p, t.goos, t.detected); ok {
+		return c, true
+	}
+
+	return t.cat.Choose(p, t.goos, t.installable)
+}
+
+func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []pluginapi.Action) {
+	var (
+		out   []manifest.Item
+		early []pluginapi.Action
+	)
+
+	seen := map[string]bool{}
+	for _, it := range items {
+		seen[it.ID] = true
+	}
+
+	// Packages the catalog does not know are grouped per manager into one
+	// step, so a distribution's hundreds of base packages do not become
+	// hundreds of steps.
+	unknown := map[string][]string{}
+
+	for _, it := range items {
+		if !t.cat.IsManager(it.Plugin) || t.detected(it.Plugin) || (t.runs(it.Plugin) && t.installable(it.Plugin)) {
+			out = append(out, it)
+
+			continue
+		}
+
+		if it.Kind != manifest.KindPackage {
+			// Scoop buckets and similar belong to a manager that is not used here.
+			early = append(early, pluginapi.Action{
+				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusSatisfied,
+				Description: fmt.Sprintf("Skip %s", it.Name),
+				Reason:      fmt.Sprintf("%s is not used on %s", it.Plugin, osName(t.goos)),
+			})
+
+			continue
+		}
+
+		from := it.Plugin + " " + it.Name
+
+		p, ok := t.cat.Lookup(it.Plugin, it.Name)
+		if only, isOnly := t.cat.OnlyOn(it.Plugin, it.Name); !ok && isOnly {
+			early = append(early, pluginapi.Action{
+				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusSatisfied,
+				Description: fmt.Sprintf("Skip %s", it.Name),
+				Reason:      fmt.Sprintf("it is part of %s and not needed on %s", osName(only), osName(t.goos)),
+			})
+
+			continue
+		}
+
+		if !ok {
+			unknown[it.Plugin] = append(unknown[it.Plugin], it.Name)
+
+			continue
+		}
+
+		c, ok := t.choose(p)
+		if !ok {
+			early = append(early, pluginapi.Action{
+				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
+				Description: fmt.Sprintf("Install %s yourself", p.Name),
+				Reason:      fmt.Sprintf("no package manager on this machine offers it (was %s)", from),
+			})
+
+			continue
+		}
+
+		id := manifest.ItemID(manifest.KindPackage, c.Manager, c.Name)
+		if seen[id] {
+			continue // another item already asked for the same package
+		}
+
+		seen[id] = true
+		t.from[id] = from
+		out = append(out, manifest.Item{
+			ID: id, Kind: manifest.KindPackage, Name: c.Name, Plugin: c.Manager, Include: true,
+			Note: fmt.Sprintf("%s, translated from %s", p.Name, from),
+		})
+	}
+
+	managers := make([]string, 0, len(unknown))
+	for m := range unknown {
+		managers = append(managers, m)
+	}
+
+	slices.Sort(managers)
+
+	for _, m := range managers {
+		names := unknown[m]
+		early = append(early, pluginapi.Action{
+			Plugin: m, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
+			Description: fmt.Sprintf("Find and install yourself what you still need of %d %s package(s): %s", len(names), m, listNames(names, 30)),
+			Reason:      fmt.Sprintf("the package catalog has no %s equivalent for them", osName(t.goos)),
+		})
+	}
+
+	return out, early
+}
+
+// listNames joins up to limit names and says how many more there are.
+func listNames(names []string, limit int) string {
+	if len(names) <= limit {
+		return strings.Join(names, ", ")
+	}
+
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:limit], ", "), len(names)-limit)
 }
 
 func manualAll(pluginName string, items []manifest.Item, reason string) []pluginapi.Action {
@@ -165,16 +421,14 @@ func validate(a pluginapi.Action) error {
 }
 
 // bootstrap makes sure every command a pending action requires is on PATH
-// or provided by an earlier action. Missing commands are installed by
-// platform bootstrap actions placed at the front of the plan; if the
-// platform cannot install one, the actions that need it become manual.
-func bootstrap(env *plugin.Env, plan *Plan) {
-	provided := map[string]bool{}
-
-	var (
-		front   []pluginapi.Action
-		missing = map[string]bool{}
-	)
+// or provided by an earlier action. A missing command is installed first:
+// by the platform's own rule (mise, Homebrew), or else by the package in the
+// catalog that provides it, through the most preferred manager here. The
+// steps that install a command may need commands of their own, which are
+// resolved the same way. If nothing can install a command, the actions that
+// need it become manual.
+func bootstrap(ctx context.Context, env *plugin.Env, tr *translator, plan *Plan) {
+	b := &booter{ctx: ctx, env: env, tr: tr, provided: map[string]bool{}, missing: map[string]bool{}}
 
 	for i := range plan.Actions {
 		a := &plan.Actions[i]
@@ -183,49 +437,125 @@ func bootstrap(env *plugin.Env, plan *Plan) {
 		}
 
 		for _, req := range a.Requires {
-			if provided[req] || env.Has(req) {
-				continue
-			}
-
-			if missing[req] {
+			if !b.ensure(req, 0) {
 				a.Type, a.Status, a.Reason = pluginapi.ActionManual, pluginapi.StatusManual, req+" is not installed"
-
-				continue
 			}
-
-			boot, ok := env.Platform.Bootstrap(req)
-			if !ok {
-				missing[req] = true
-				a.Type, a.Status, a.Reason = pluginapi.ActionManual, pluginapi.StatusManual, req+" is not installed"
-
-				continue
-			}
-
-			for _, b := range boot {
-				b.Plugin = "molt"
-				if b.Status == "" {
-					b.Status = pluginapi.StatusPending
-				}
-
-				if b.Type == pluginapi.ActionManual {
-					b.Status = pluginapi.StatusManual
-				}
-
-				front = append(front, b)
-				for _, p := range b.Provides {
-					provided[p] = true
-				}
-			}
-
-			provided[req] = true
 		}
 
 		for _, p := range a.Provides {
-			provided[p] = true
+			b.provided[p] = true
 		}
 	}
 
-	plan.Actions = append(front, plan.Actions...)
+	plan.Actions = append(b.front, plan.Actions...)
+}
+
+type booter struct {
+	ctx      context.Context
+	env      *plugin.Env
+	tr       *translator
+	front    []pluginapi.Action
+	provided map[string]bool
+	missing  map[string]bool
+}
+
+// maxBootDepth bounds chains such as mise needing curl needing apt.
+const maxBootDepth = 4
+
+// ensure makes command available before the plan's own actions and reports
+// whether it will be.
+func (b *booter) ensure(command string, depth int) bool {
+	switch {
+	case b.provided[command] || b.env.Has(command):
+		return true
+	case b.missing[command] || depth > maxBootDepth:
+		return false
+	}
+
+	boot, ok := b.env.Platform.Bootstrap(command)
+	if !ok {
+		boot, ok = b.fromCatalog(command)
+	}
+
+	if !ok {
+		b.missing[command] = true
+
+		return false
+	}
+
+	// Mark it first so a cycle stops here.
+	b.provided[command] = true
+
+	for _, a := range boot {
+		if a.Plugin == "" {
+			a.Plugin = "molt"
+		}
+
+		if a.Status == "" {
+			a.Status = pluginapi.StatusPending
+		}
+
+		if a.Type == pluginapi.ActionManual {
+			a.Status = pluginapi.StatusManual
+		}
+
+		if a.Status == pluginapi.StatusPending {
+			for _, req := range a.Requires {
+				if !b.ensure(req, depth+1) {
+					a.Type, a.Status, a.Reason = pluginapi.ActionManual, pluginapi.StatusManual, req+" is not installed"
+				}
+			}
+		}
+
+		b.front = append(b.front, a)
+		for _, p := range a.Provides {
+			b.provided[p] = true
+		}
+	}
+
+	return true
+}
+
+// fromCatalog plans the package that provides command with the best
+// manager present on this machine.
+func (b *booter) fromCatalog(command string) ([]pluginapi.Action, bool) {
+	p, ok := b.tr.cat.ForCommand(command)
+	if !ok {
+		return nil, false
+	}
+
+	c, ok := b.tr.cat.Choose(p, b.tr.goos, b.tr.detected)
+	if !ok {
+		return nil, false
+	}
+
+	e, ok := b.tr.reg.Get(c.Manager)
+	if !ok {
+		return nil, false
+	}
+
+	pl, ok := plugin.As[plugin.Planner](e.Plugin, pluginapi.CapPlan)
+	if !ok {
+		return nil, false
+	}
+
+	it := manifest.Item{ID: manifest.ItemID(manifest.KindPackage, c.Manager, c.Name), Kind: manifest.KindPackage, Name: c.Name, Plugin: c.Manager, Include: true}
+
+	actions, err := pl.Plan(b.ctx, b.env, []manifest.Item{it})
+	if err != nil || len(actions) == 0 {
+		return nil, false
+	}
+
+	for i := range actions {
+		actions[i].Plugin = c.Manager
+		if actions[i].ItemID == it.ID {
+			actions[i].ItemID = ""
+			actions[i].Description += fmt.Sprintf(" (needed by later steps for %s)", command)
+			actions[i].Provides = append(actions[i].Provides, p.Commands...)
+		}
+	}
+
+	return actions, true
 }
 
 // assignIDs gives every action a stable ID derived from what it does, so a

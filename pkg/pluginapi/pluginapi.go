@@ -154,6 +154,16 @@ type Platform struct {
 	Home string `json:"home"`
 }
 
+// Capture asks the core to copy a configuration file into the bundle for one
+// collected item. The core refuses files that hold secrets (the item then
+// becomes a secret reminder) and files over 1 MiB. Executable plugins return
+// captures beside their items, because only the core writes to a bundle.
+type Capture struct {
+	ItemID string `json:"item_id"`        // the collected item the file belongs to
+	Path   string `json:"path"`           // the file on this machine; must start with "~/"
+	Name   string `json:"name,omitempty"` // name inside the bundle; defaults to Path without "~/"
+}
+
 // Method names of the executable plugin protocol.
 const (
 	MethodDescribe = "describe"
@@ -161,6 +171,7 @@ const (
 	MethodCollect  = "collect"
 	MethodPlan     = "plan"
 	MethodDoctor   = "doctor"
+	MethodShares   = "shares"
 )
 
 // Request is sent as JSON on an executable plugin's standard input. The
@@ -179,7 +190,9 @@ type Response struct {
 	Info     *Info           `json:"info,omitempty"`     // describe
 	Detected *bool           `json:"detected,omitempty"` // detect
 	Items    []manifest.Item `json:"items,omitempty"`    // collect
+	Captures []Capture       `json:"captures,omitempty"` // collect: files to copy into the bundle
 	Actions  []Action        `json:"actions,omitempty"`  // plan
 	Findings []Finding       `json:"findings,omitempty"` // doctor
+	Shares   []ShareSpec     `json:"shares,omitempty"`   // shares
 	Error    string          `json:"error,omitempty"`
 }

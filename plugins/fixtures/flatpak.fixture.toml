@@ -1,0 +1,22 @@
+plugin = "flatpak"
+name = "flatpak applications"
+os = "linux"
+
+[[command]]
+line = "flatpak list --app --columns=application,version"
+stdout = "com.visualstudio.code\t1.96.0\norg.mozilla.firefox\t133.0\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:flatpak:com.visualstudio.code"
+version = "1.96.0"
+[[expect.item]]
+id = "package:flatpak:org.mozilla.firefox"
+version = "133.0"
+
+[[plan]]
+kind = "package"
+name = "com.slack.Slack"
+command = ["flatpak", "install", "--user", "--noninteractive", "-y", "flathub", "com.slack.Slack"]

@@ -60,7 +60,7 @@ How it behaves:
 - A `collect` rule whose command is not on PATH is skipped. Standard output and standard error are both matched, because some tools (`java -version`) print to standard error.
 - At plan time the plugin collects again on the new machine. An item with the same ID counts as installed. With `exact_version`, the version must match too.
 - A kind with no `install` table becomes a manual step.
-- Declarative plugins cannot collect secrets or files. Use the core pack or an executable plugin for files.
+- Declarative plugins cannot collect secrets or files. Use an executable plugin with captures for files.
 
 ### Shares
 
@@ -74,7 +74,7 @@ path = "~/.npm"               # must start with ~/
 windows_path = "~/AppData/Local/npm-cache"   # used on Windows instead of path
 ```
 
-Offer only caches that are safe to copy and cheap to rebuild. Never offer folders with credentials. The plugin must declare the `share` capability (declarative plugins get it automatically), and a fixture can check it with `[[expect.share]]` entries. Executable plugins cannot offer shares yet.
+Offer only caches that are safe to copy and cheap to rebuild. Never offer folders with credentials. The plugin must declare the `share` capability (declarative plugins get it automatically), and a fixture can check it with `[[expect.share]]` entries. Executable plugins offer shares by answering the `shares` method.
 
 ## Executable plugins
 
@@ -87,6 +87,7 @@ An executable plugin is a program named `molt-plugin-<name>` (with `.exe`, `.cmd
 | `collect` | `platform` | `items` |
 | `plan` | `platform`, `items` | `actions` |
 | `doctor` | `platform`, `manifest` | `findings` |
+| `shares` | `platform` | `shares` |
 
 Request:
 
@@ -102,9 +103,21 @@ Response:
 
 On failure, set `"error": "message"` and exit with a non-zero code. Responses are limited to 32 MiB, and each call to 2 minutes.
 
-`describe` returns `info` with `name`, `version`, `api`, `description` and `capabilities` (any of `detect`, `collect`, `plan`, `doctor`). Only declared capabilities are called.
+`describe` returns `info` with `name`, `version`, `api`, `description` and `capabilities` (any of `detect`, `collect`, `plan`, `doctor`, `share`). Only declared capabilities are called.
 
-An `exec` action may also carry `fallback`, a second command the core runs if `command` fails, for example to install the latest version when an exact one is gone. Plugins should use it only for that kind of retry. Action types a plugin may propose: `exec` (`command`), `env` (`name`, `value`), `path` (`value`) and `manual`. `copy` is reserved for the core pack in API 1, because only built in plugins can capture files. Every action needs `type`, `status` (`pending`, `satisfied` or `manual`) and `description`.
+An `exec` action may also carry `fallback`, a second command the core runs if `command` fails, for example to install the latest version when an exact one is gone. Plugins should use it only for that kind of retry. Action types a plugin may propose: `exec` (`command`), `copy` (`source`, `target`), `env` (`name`, `value`), `path` (`value`) and `manual`. Every action needs `type`, `status` (`pending`, `satisfied` or `manual`) and `description`.
+
+### Capturing files
+
+A plugin never writes to the bundle. To carry a configuration file, `collect` returns `captures` beside its items, and the core copies each file with the same rules as the core pack: files over 1 MiB are refused, and a file that looks like it holds a credential is not copied; its item becomes a `secret` reminder instead.
+
+```json
+{ "api": 1,
+  "items": [ { "id": "config:docker:daemon.json", "kind": "config", "name": "Docker daemon settings", "include": true } ],
+  "captures": [ { "item_id": "config:docker:daemon.json", "path": "~/.docker/daemon.json" } ] }
+```
+
+`path` must start with `~/`. The captured item gets an `artifact` and `attrs.target`. At plan time, propose a `copy` action with `source` set to the item's `artifact.path` and `target` starting with `~/`; the core keeps it only in that shape, marks it satisfied when the same file is already there, and turns any other copy into a manual step. In Go, implement `CollectWithCaptures` instead of `Collect`.
 
 Findings carry `severity` (`info`, `warning`, `error`), `title`, and optionally `detail`, `fix`, `item_id` and `location`.
 
@@ -187,7 +200,29 @@ molt registry sign registry -key mykey.key     # writes index.json.sig
 molt registry check registry                   # verifies every artifact hash
 ```
 
-`build` keeps earlier versions already in the index, so users can still install them. Executable plugins are listed in the index by hand today, with one `artifacts` entry per operating system and architecture (`os`, `arch`, `path`, `sha256`). The format is `molt.registry.v1`.
+`build` keeps earlier versions already in the index, so users can still install them. The format is `molt.registry.v1`.
+
+An executable plugin is a folder in the source directory holding `molt-plugin.toml` and its builds:
+
+```toml
+name = "docker"
+version = "0.1.0"
+description = "Docker contexts and images"
+platforms = ["windows", "linux", "darwin"]
+
+[[artifact]]
+os = "windows"
+arch = "amd64"
+file = "molt-plugin-docker-windows-amd64.exe"   # in this folder; copied into the registry
+
+[[artifact]]
+os = "darwin"
+arch = "arm64"
+url = "https://github.com/you/molt-docker/releases/download/v0.1.0/molt-plugin-docker-darwin-arm64"
+sha256 = "…"                                      # required with url
+```
+
+`build` hashes each local file, copies it to `plugins/NAME/VERSION/`, and runs the build that matches the current machine with `describe` to check its name and version agree with `molt-plugin.toml`. Builds hosted elsewhere are listed by URL with the SHA-256 you give.
 
 ## Versioning
 

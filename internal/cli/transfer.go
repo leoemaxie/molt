@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +51,7 @@ func serveCommand() command {
 		flags: func(fs *flag.FlagSet) func(context.Context, *app, []string) error {
 			bundle := fs.String("bundle", defaultBundle, "bundle folder whose shares to offer")
 			port := fs.Int("port", 0, "port to listen on (default: any free port)")
+			listen := fs.String("listen", "", "address to listen on, such as one network's IP (default: every network; 127.0.0.1 shares with this computer only and turns discovery off)")
 			only := fs.String("shares", "", "comma separated share names to offer (default: all)")
 			noBundle := fs.Bool("no-bundle", false, "do not offer the bundle itself, only the cache folders")
 
@@ -79,12 +81,17 @@ func serveCommand() command {
 
 				host, _ := os.Hostname()
 
-				srv, err := peer.NewServer(peer.ServerOptions{Name: host, Version: version.String(), Shares: shares, Bundle: offerBundle(bundleDir, *noBundle), DiscoveryPort: peer.DiscoveryPort, Log: a.log})
+				discovery := peer.DiscoveryPort
+				if ip := net.ParseIP(*listen); ip != nil && ip.IsLoopback() {
+					discovery = 0 // nobody else could connect anyway
+				}
+
+				srv, err := peer.NewServer(peer.ServerOptions{Name: host, Version: version.String(), Shares: shares, Bundle: offerBundle(bundleDir, *noBundle), DiscoveryPort: discovery, Log: a.log})
 				if err != nil {
 					return err
 				}
 
-				ln, err := net.Listen("tcp", fmt.Sprintf(":%d", *port))
+				ln, err := net.Listen("tcp", net.JoinHostPort(*listen, fmt.Sprint(*port)))
 				if err != nil {
 					return err
 				}
@@ -93,8 +100,12 @@ func serveCommand() command {
 				p := ln.Addr().(*net.TCPAddr).Port
 
 				d := serveData{Port: p, Code: srv.Code()}
-				for _, ip := range peer.LANAddresses() {
-					d.Addresses = append(d.Addresses, net.JoinHostPort(ip, fmt.Sprint(p)))
+				if *listen != "" {
+					d.Addresses = []string{net.JoinHostPort(*listen, fmt.Sprint(p))}
+				} else {
+					for _, ip := range peer.LANAddresses() {
+						d.Addresses = append(d.Addresses, net.JoinHostPort(ip, fmt.Sprint(p)))
+					}
 				}
 
 				for _, s := range m.Shares {
@@ -246,6 +257,16 @@ func pullCommand() command {
 					return err
 				}
 
+				// Across operating systems, caches go where this machine's
+				// plugins keep them.
+				var localShares map[string]string
+
+				if info.OS != "" && info.OS != runtime.GOOS {
+					if eng, err := a.engine(ctx, ""); err == nil {
+						localShares = eng.LocalShares(ctx)
+					}
+				}
+
 				out.Shares = nil
 
 				var failed bool
@@ -263,7 +284,7 @@ func pullCommand() command {
 					if s.Name == peer.BundleShare && *to == "" {
 						dest = *bundle
 					} else if *to == "" {
-						if dest, err = peer.ShareDest(home, s.Path); err != nil {
+						if dest, err = peer.ResolveShareDest(home, s, info.OS, runtime.GOOS, localShares); err != nil {
 							fmt.Fprintf(a.stderr, "%s skipping %s: %v\n", a.style.Yellow("note:"), s.Name, err)
 
 							failed = true

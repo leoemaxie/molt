@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write     # sign build provenance with the workflow's identity
+  attestations: write
 
 jobs:
   release:
@@ -17,9 +19,25 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      - uses: anchore/sbom-action/download-syft@v0
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: a token that can push to leoemaxie/scoop-bucket,
+          # leoemaxie/homebrew-tap and leoemaxie/winget-pkgs. Without it the
+          # release publishes its files and skips those channels.
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+      # Signed provenance for every published file. Verify a download with:
+      #   gh attestation verify molt_1.0.0_linux_amd64.tar.gz --repo leoemaxie/molt
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.apk
+            dist/checksums.txt

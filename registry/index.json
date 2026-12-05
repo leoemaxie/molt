@@ -3,6 +3,61 @@
   "name": "molt-official",
   "plugins": [
     {
+      "name": "apt",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Packages installed with apt (Debian, Ubuntu)",
+      "homepage": "https://wiki.debian.org/Apt",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/apt/0.1.0/apt.toml",
+          "sha256": "339f1a75df614009cba8a6360d3ff71cd4220bd43ded7274f89572eba5557d25",
+          "size": 792
+        }
+      ]
+    },
+    {
+      "name": "brew",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Formulae installed with Homebrew",
+      "homepage": "https://brew.sh",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/brew/0.1.0/brew.toml",
+          "sha256": "c1141092f29891f8769bbae7bf7c095cac2e9a63141afb58942fda792d482b9f",
+          "size": 632
+        }
+      ]
+    },
+    {
+      "name": "brew-cask",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Applications installed with Homebrew casks",
+      "homepage": "https://formulae.brew.sh/cask/",
+      "platforms": [
+        "darwin"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/brew-cask/0.1.0/brew-cask.toml",
+          "sha256": "ba08a29a9d2f80e0905f409f604afaeb4a877fe450f532a604e63d41568fd7a6",
+          "size": 543
+        }
+      ]
+    },
+    {
       "name": "bun",
       "version": "0.1.0",
       "kind": "declarative",
@@ -33,6 +88,24 @@
       ]
     },
     {
+      "name": "dnf",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Packages installed with dnf (Fedora, RHEL)",
+      "homepage": "https://github.com/rpm-software-management/dnf5",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/dnf/0.1.0/dnf.toml",
+          "sha256": "9a135be27c80e9008109a6c9c18f0e097f25faebcc69907c18e4ae9d77b2cc75",
+          "size": 591
+        }
+      ]
+    },
+    {
       "name": "dotnet",
       "version": "0.1.0",
       "kind": "declarative",
@@ -59,6 +132,24 @@
           "path": "plugins/dotnet/0.2.0/dotnet.toml",
           "sha256": "c3f2e45347236445b67407d96faf608a5c5dbb366c2b1dba10aedf34e077a926",
           "size": 877
+        }
+      ]
+    },
+    {
+      "name": "flatpak",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Applications installed with Flatpak",
+      "homepage": "https://flathub.org",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/flatpak/0.1.0/flatpak.toml",
+          "sha256": "e2b23f786dfc27e4051c7a627c1d5675bbb0cbbc0022cd6650abb3af537a0086",
+          "size": 900
         }
       ]
     },
@@ -168,6 +259,24 @@
       ]
     },
     {
+      "name": "pacman",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Packages installed with pacman (Arch Linux)",
+      "homepage": "https://wiki.archlinux.org/title/Pacman",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/pacman/0.1.0/pacman.toml",
+          "sha256": "82e818c01b59ba61f3751fab7dfcbc84a99bc9b45edcab12a0e5f9214323a845",
+          "size": 621
+        }
+      ]
+    },
+    {
       "name": "php",
       "version": "0.1.0",
       "kind": "declarative",
@@ -254,6 +363,42 @@
           "path": "plugins/rust/0.2.0/rust.toml",
           "sha256": "5eb185dbc21caa3fc53ef67effcf13ec583c7a77e24dbfad38a8d8ff2803668f",
           "size": 886
+        }
+      ]
+    },
+    {
+      "name": "snap",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Applications installed with snap",
+      "homepage": "https://snapcraft.io",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/snap/0.1.0/snap.toml",
+          "sha256": "55d0b5b5498f3cebb3ce339446ee28880b00a767d994354fe8b8e83d3cb037c2",
+          "size": 1057
+        }
+      ]
+    },
+    {
+      "name": "zypper",
+      "version": "0.1.0",
+      "kind": "declarative",
+      "api": 1,
+      "description": "Packages installed with zypper (openSUSE)",
+      "homepage": "https://en.opensuse.org/Portal:Zypper",
+      "platforms": [
+        "linux"
+      ],
+      "artifacts": [
+        {
+          "path": "plugins/zypper/0.1.0/zypper.toml",
+          "sha256": "c9882a6115f6d437c139274a8e7e4105b48ce2b0476383b1e2f7dc3c342bf3a4",
+          "size": 744
         }
       ]
     }

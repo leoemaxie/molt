@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/leoemaxie/molt/schemas/manifest-v1.json",
+  "title": "Molt manifest",
+  "description": "A readable description of a developer environment. Stored as TOML; this schema describes the equivalent JSON.",
+  "type": "object",
+  "required": [
+    "schema",
+    "machine",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "machine": {
+      "type": "object",
+      "required": [
+        "os",
+        "arch",
+        "hostname",
+        "scanned_at",
+        "molt_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "os": {
+          "type": "string",
+          "examples": [
+            "windows",
+            "linux",
+            "darwin"
+          ]
+        },
+        "arch": {
+          "type": "string",
+          "examples": [
+            "amd64",
+            "arm64"
+          ]
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "scanned_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "molt_version": {
+          "type": "string"
+        }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "declarative",
+              "exec"
+            ]
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "shares": {
+      "type": "array",
+      "description": "Folders the new machine can fetch over the local network, such as package caches. Always under ~/.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "plugin",
+          "path",
+          "files",
+          "bytes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$",
+            "not": {
+              "const": "bundle"
+            }
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^~/.+"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "plugin",
+        "include"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+:[a-z0-9][a-z0-9-]*:\\S.*$",
+          "description": "kind:plugin:name"
+        },
+        "kind": {
+          "enum": [
+            "runtime",
+            "package",
+            "tool",
+            "extension",
+            "config",
+            "env",
+            "repo",
+            "secret"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Where the item came from, such as winget or nvm."
+        },
+        "plugin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "include": {
+          "type": "boolean",
+          "description": "Set to false to leave the item behind."
+        },
+        "last_used": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Path inside the bundle, with forward slashes."
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

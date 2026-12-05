@@ -358,3 +358,72 @@ func TestExactVersionPlans(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableEnvValue(t *testing.T) {
+	for _, c := range []struct {
+		in, goos, want string
+		ok             bool
+	}{
+		{`%USERPROFILE%\go`, "linux", "$HOME/go", true},
+		{`%USERPROFILE%\go`, "windows", `%USERPROFILE%\go`, true},
+		{`C:\Tools`, "linux", `C:\Tools`, false},
+		{`%LOCALAPPDATA%\x`, "darwin", `%LOCALAPPDATA%\x`, false},
+		{"$HOME/go", "windows", `%USERPROFILE%\go`, true},
+		{"${HOME}/.cargo/bin", "windows", `%USERPROFILE%\.cargo\bin`, true},
+		{"/usr/local/go", "windows", "/usr/local/go", false},
+		{"$HOME/go", "linux", "$HOME/go", true},
+		{"nvim", "linux", "nvim", true},
+		{"https://proxy.golang.org", "windows", "https://proxy.golang.org", true},
+	} {
+		got, ok := portableEnvValue(c.in, c.goos)
+		if got != c.want || ok != c.ok {
+			t.Errorf("portableEnvValue(%q, %s) = %q %v, want %q %v", c.in, c.goos, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestLocalRepoPath(t *testing.T) {
+	for _, c := range []struct{ in, goos, want string }{
+		{"~/src/app", "linux", "~/src/app"},
+		{"D:/code/app", "linux", "~/code/app"},
+		{`D:\code\app`, "darwin", "~/code/app"},
+		{"D:/code/app", "windows", "D:/code/app"},
+		{"/srv/app", "windows", "~/srv/app"},
+		{"/srv/app", "linux", "/srv/app"},
+	} {
+		if got := localRepoPath(c.in, c.goos); got != c.want {
+			t.Errorf("localRepoPath(%q, %s) = %q, want %q", c.in, c.goos, got, c.want)
+		}
+	}
+}
+
+func TestGitOSSpecific(t *testing.T) {
+	for key, vals := range map[string][]string{
+		"core.autocrlf":     {"true"},
+		"credential.helper": {"manager"},
+		"core.editor":       {`"C:/Program Files/Notepad++/notepad++.exe" -multiInst`},
+		"gpg.program":       {"/usr/local/bin/gpg"},
+	} {
+		if !gitOSSpecific(key, vals) {
+			t.Errorf("%s=%v must be OS specific", key, vals)
+		}
+	}
+
+	for key, vals := range map[string][]string{
+		"user.name":          {"Ada"},
+		"core.excludesfile":  {"~/.gitignore_global"},
+		"init.defaultbranch": {"main"},
+	} {
+		if gitOSSpecific(key, vals) {
+			t.Errorf("%s=%v must travel", key, vals)
+		}
+	}
+}
+
+func TestPortableEnvValueRefusesWindowsOnlyPlaces(t *testing.T) {
+	for _, v := range []string{`%IntelliJ IDEA%`, `%USERPROFILE%\AppData\Local\Python\bin`, `%USERPROFILE%\bin\tool.exe`} {
+		if got, ok := portableEnvValue(v, "linux"); ok {
+			t.Errorf("%q must not travel to Linux, got %q", v, got)
+		}
+	}
+}

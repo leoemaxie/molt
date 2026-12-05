@@ -1,0 +1,24 @@
+# Formulae installed with Homebrew on macOS and Linux.
+api = 1
+name = "brew"
+version = "0.1.0"
+description = "Formulae installed with Homebrew"
+homepage = "https://brew.sh"
+platforms = ["darwin", "linux"]
+priority = 10
+
+[detect]
+any_command = ["brew"]
+
+# Formulae installed on request, not as dependencies. Formulae from a tap
+# are listed as tap/name and install the same way.
+[[collect]]
+kind = "package"
+command = ["brew", "leaves", "--installed-on-request"]
+pattern = '^(?P<name>[A-Za-z0-9@+._/-]+)\s*$'
+per_line = true
+source = "brew"
+
+[install.package]
+command = ["brew", "install", "--formula", "{name}"]
+requires = ["brew"]

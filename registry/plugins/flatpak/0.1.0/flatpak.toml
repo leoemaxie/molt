@@ -1,0 +1,29 @@
+# Applications installed with Flatpak on Linux.
+api = 1
+name = "flatpak"
+version = "0.1.0"
+description = "Applications installed with Flatpak"
+homepage = "https://flathub.org"
+platforms = ["linux"]
+priority = 12
+
+[detect]
+any_command = ["flatpak"]
+
+[[collect]]
+kind = "package"
+command = ["flatpak", "list", "--app", "--columns=application,version"]
+pattern = '^(?P<name>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+)(?:\s+(?P<version>\S+))?'
+per_line = true
+source = "flathub"
+
+# Applications install for the current user, so no administrator rights
+# are needed.
+[prepare]
+description = "Add the Flathub source for your user"
+command = ["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"]
+requires = ["flatpak"]
+
+[install.package]
+command = ["flatpak", "install", "--user", "--noninteractive", "-y", "flathub", "{name}"]
+requires = ["flatpak"]

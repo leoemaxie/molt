@@ -1,0 +1,24 @@
+# Packages installed with zypper on openSUSE and SUSE Linux Enterprise.
+api = 1
+name = "zypper"
+version = "0.1.0"
+description = "Packages installed with zypper (openSUSE)"
+homepage = "https://en.opensuse.org/Portal:Zypper"
+platforms = ["linux"]
+priority = 10
+
+[detect]
+any_command = ["zypper"]
+
+# Rows of "zypper packages --userinstalled": status | repository | name | version | arch
+[[collect]]
+kind = "package"
+command = ["zypper", "--quiet", "--no-refresh", "packages", "--userinstalled"]
+pattern = '^i\+?\s*\|[^|]*\|\s*(?P<name>[A-Za-z0-9][A-Za-z0-9+._-]*)\s*\|\s*(?P<version>[^|\s]+)'
+per_line = true
+source = "zypper"
+
+[install.package]
+command = ["zypper", "--non-interactive", "install", "{name}"]
+requires = ["zypper"]
+elevated = true

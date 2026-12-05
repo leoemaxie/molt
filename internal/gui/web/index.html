@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
         <meta name="molt-token" content="" />
         <title>Molt</title>
         <link rel="icon" href="data:," />
@@ -10,17 +11,33 @@
     </head>
     <body>
         <header class="top">
-            <div class="brand">
-                <span class="logo" aria-hidden="true"></span
-                ><span class="name">Molt</span>
+            <div class="top-in">
+                <div class="brand">
+                    <svg
+                        class="logo"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 7h13l-3-3" />
+                        <path d="M20 17H7l3 3" />
+                    </svg>
+                    <span class="name">Molt</span>
+                </div>
+                <div id="machine"></div>
             </div>
-            <div id="machine" class="muted"></div>
         </header>
         <nav id="steps" class="steps" aria-label="Progress"></nav>
         <main id="view" tabindex="-1"></main>
         <footer class="foot">
-            <button id="pluginsBtn" class="link" type="button"></button>
-            <span class="muted">Everything stays on this computer.</span>
+            <div class="foot-in">
+                <span class="muted">Everything stays on this computer.</span>
+                <button id="pluginsBtn" class="link" type="button"></button>
+            </div>
         </footer>
         <dialog id="pluginsDlg">
             <form method="dialog">

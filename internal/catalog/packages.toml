@@ -1,0 +1,1507 @@
+# Molt package catalog: the same tool under each package manager's name.
+#
+# A move between operating systems translates a package item through this
+# file: winget "Git.Git" on Windows becomes brew "git" on macOS and apt "git"
+# on Ubuntu. Adding a package manager means adding a [[manager]] entry (name,
+# command, operating systems), a
+# declarative plugin of the same name in plugins/, and its column below. No
+# Go code changes.
+#
+# Package keys:
+#   id        canonical name, lowercase
+#   name      display name
+#   commands  commands the package puts on PATH; the planner installs the
+#             package when a plan needs one of them and it is missing
+#   distro    shorthand for apt, dnf, pacman and zypper when they share a name
+#   <manager> the package's name in that manager; a list gives aliases, and
+#             the first entry is the one installed
+#
+# Check names against the live repositories with: go run ./scripts/catalogcheck
+
+[[manager]]
+name = "winget"
+command = "winget"
+os = ["windows"]
+
+[[manager]]
+name = "scoop"
+command = "scoop"
+os = ["windows"]
+
+[[manager]]
+name = "brew"
+command = "brew"
+os = ["darwin", "linux"]
+
+[[manager]]
+name = "brew-cask"
+command = "brew"
+os = ["darwin"]
+
+[[manager]]
+name = "apt"
+command = "apt-get"
+os = ["linux"]
+
+[[manager]]
+name = "dnf"
+command = "dnf"
+os = ["linux"]
+
+[[manager]]
+name = "pacman"
+command = "pacman"
+os = ["linux"]
+
+[[manager]]
+name = "zypper"
+command = "zypper"
+os = ["linux"]
+
+[[manager]]
+name = "flatpak"
+command = "flatpak"
+os = ["linux"]
+
+[[manager]]
+name = "snap"
+command = "snap"
+os = ["linux"]
+
+# The order managers are tried in on each operating system. Native distro
+# managers come first on Linux; only the ones present on the machine count.
+[prefer]
+windows = ["winget", "scoop"]
+darwin = ["brew", "brew-cask"]
+linux = ["apt", "dnf", "pacman", "zypper", "brew", "flatpak", "snap"]
+
+# Packages that belong to one operating system: runtimes, drivers and
+# system components a move elsewhere skips instead of asking the person to
+# find an equivalent. Names may end in * to match a family.
+[[only]]
+os = "windows"
+winget = [
+  "Microsoft.VCRedist.*", "Microsoft.VCLibs.*", "Microsoft.UI.Xaml.*", "Microsoft.WindowsAppRuntime.*",
+  "Microsoft.DotNet.DesktopRuntime.*", "Microsoft.DotNet.HostingBundle.*", "Microsoft.DotNet.Native.*",
+  "Microsoft.CLRTypesSQLServer.*", "Microsoft.AppInstaller", "Microsoft.WindowsTerminal*",
+  "Microsoft.WindowsInstallationAssistant", "Microsoft.WindowsPCHealthCheck", "Microsoft.PowerToys",
+  "Microsoft.WSL", "Microsoft.VisualStudio.*", "Microsoft.OneDrive", "Microsoft.Teams.Free",
+  "Microsoft.DevHome", "Microsoft.Sysinternals*", "Microsoft.PowerShell.Preview", "Microsoft.DirectX",
+  "Canonical.Ubuntu*", "Intel.*", "Nvidia.*", "AMD.*", "Dell.*", "Lenovo.*", "HP.*", "Realtek.*",
+  "CPUID.*", "Notepad++.Notepad++", "WinSCP.WinSCP", "ShareX.ShareX", "voidtools.Everything",
+  "WinMerge.WinMerge", "Wibu-Systems.*", "Autodesk.AutodeskAccess",
+]
+
+[[only]]
+os = "darwin"
+brew-cask = ["iterm2", "rectangle", "raycast", "alfred", "karabiner-elements", "stats", "hiddenbar", "macfuse", "xquartz"]
+
+# Version control and shells
+
+[[package]]
+id = "git"
+name = "Git"
+commands = ["git"]
+winget = "Git.Git"
+scoop = "git"
+brew = "git"
+distro = "git"
+
+[[package]]
+id = "gh"
+name = "GitHub CLI"
+commands = ["gh"]
+winget = "GitHub.cli"
+scoop = "gh"
+brew = "gh"
+apt = "gh"
+dnf = "gh"
+pacman = "github-cli"
+zypper = "gh"
+
+[[package]]
+id = "git-lfs"
+name = "Git LFS"
+commands = ["git-lfs"]
+winget = "GitHub.GitLFS"
+scoop = "git-lfs"
+brew = "git-lfs"
+distro = "git-lfs"
+
+[[package]]
+id = "lazygit"
+name = "lazygit"
+commands = ["lazygit"]
+winget = "JesseDuffield.lazygit"
+scoop = "lazygit"
+brew = "lazygit"
+pacman = "lazygit"
+
+[[package]]
+id = "delta"
+name = "delta"
+commands = ["delta"]
+winget = "dandavison.delta"
+scoop = "delta"
+brew = "git-delta"
+apt = "git-delta"
+dnf = "git-delta"
+pacman = "git-delta"
+
+[[package]]
+id = "github-desktop"
+name = "GitHub Desktop"
+winget = "GitHub.GitHubDesktop"
+brew-cask = "github"
+flatpak = "io.github.shiftey.Desktop"
+
+[[package]]
+id = "gitkraken"
+name = "GitKraken"
+winget = "Axosoft.GitKraken"
+brew-cask = "gitkraken"
+flatpak = "com.axosoft.GitKraken"
+snap = "gitkraken"
+
+[[package]]
+id = "powershell"
+name = "PowerShell"
+commands = ["pwsh"]
+winget = "Microsoft.PowerShell"
+scoop = "pwsh"
+brew = "powershell"
+snap = "powershell"
+
+[[package]]
+id = "zsh"
+name = "Zsh"
+commands = ["zsh"]
+brew = "zsh"
+distro = "zsh"
+
+[[package]]
+id = "fish"
+name = "fish shell"
+commands = ["fish"]
+brew = "fish"
+distro = "fish"
+
+[[package]]
+id = "nushell"
+name = "Nushell"
+commands = ["nu"]
+winget = "Nushell.Nushell"
+scoop = "nu"
+brew = "nushell"
+pacman = "nushell"
+
+[[package]]
+id = "starship"
+name = "Starship prompt"
+commands = ["starship"]
+winget = "Starship.Starship"
+scoop = "starship"
+brew = "starship"
+pacman = "starship"
+
+[[package]]
+id = "tmux"
+name = "tmux"
+commands = ["tmux"]
+brew = "tmux"
+distro = "tmux"
+
+[[package]]
+id = "direnv"
+name = "direnv"
+commands = ["direnv"]
+winget = "direnv.direnv"
+scoop = "direnv"
+brew = "direnv"
+distro = "direnv"
+
+[[package]]
+id = "zoxide"
+name = "zoxide"
+commands = ["zoxide"]
+winget = "ajeetdsouza.zoxide"
+scoop = "zoxide"
+brew = "zoxide"
+distro = "zoxide"
+
+[[package]]
+id = "chezmoi"
+name = "chezmoi"
+commands = ["chezmoi"]
+winget = "twpayne.chezmoi"
+scoop = "chezmoi"
+brew = "chezmoi"
+pacman = "chezmoi"
+snap = "chezmoi"
+
+[[package]]
+id = "stow"
+name = "GNU Stow"
+commands = ["stow"]
+brew = "stow"
+distro = "stow"
+
+# Command line tools
+
+[[package]]
+id = "curl"
+name = "curl"
+commands = ["curl"]
+winget = "cURL.cURL"
+scoop = "curl"
+brew = "curl"
+distro = "curl"
+
+[[package]]
+id = "wget"
+name = "Wget"
+commands = ["wget"]
+winget = "JernejSimoncic.Wget"
+scoop = "wget"
+brew = "wget"
+distro = "wget"
+dnf = ["wget2-wget", "wget"]
+
+[[package]]
+id = "jq"
+name = "jq"
+commands = ["jq"]
+winget = "jqlang.jq"
+scoop = "jq"
+brew = "jq"
+distro = "jq"
+
+[[package]]
+id = "yq"
+name = "yq"
+commands = ["yq"]
+winget = "MikeFarah.yq"
+scoop = "yq"
+brew = "yq"
+pacman = "go-yq"
+snap = "yq"
+
+[[package]]
+id = "ripgrep"
+name = "ripgrep"
+commands = ["rg"]
+winget = "BurntSushi.ripgrep.MSVC"
+scoop = "ripgrep"
+brew = "ripgrep"
+distro = "ripgrep"
+
+[[package]]
+id = "fd"
+name = "fd"
+commands = ["fd"]
+winget = "sharkdp.fd"
+scoop = "fd"
+brew = "fd"
+apt = "fd-find"
+dnf = "fd-find"
+pacman = "fd"
+zypper = "fd"
+
+[[package]]
+id = "bat"
+name = "bat"
+commands = ["bat"]
+winget = "sharkdp.bat"
+scoop = "bat"
+brew = "bat"
+distro = "bat"
+
+[[package]]
+id = "fzf"
+name = "fzf"
+commands = ["fzf"]
+winget = "junegunn.fzf"
+scoop = "fzf"
+brew = "fzf"
+distro = "fzf"
+
+[[package]]
+id = "eza"
+name = "eza"
+commands = ["eza"]
+winget = "eza-community.eza"
+scoop = "eza"
+brew = "eza"
+apt = "eza"
+pacman = "eza"
+
+[[package]]
+id = "btop"
+name = "btop"
+commands = ["btop"]
+winget = "aristocratos.btop4win"
+brew = "btop"
+distro = "btop"
+
+[[package]]
+id = "htop"
+name = "htop"
+commands = ["htop"]
+brew = "htop"
+distro = "htop"
+
+[[package]]
+id = "tree"
+name = "tree"
+commands = ["tree"]
+brew = "tree"
+distro = "tree"
+
+[[package]]
+id = "unzip"
+name = "unzip"
+commands = ["unzip"]
+brew = "unzip"
+distro = "unzip"
+
+[[package]]
+id = "7zip"
+name = "7-Zip"
+commands = ["7z"]
+winget = "7zip.7zip"
+scoop = "7zip"
+brew = "sevenzip"
+apt = "7zip"
+dnf = "p7zip"
+pacman = "7zip"
+
+[[package]]
+id = "httpie"
+name = "HTTPie"
+commands = ["http"]
+brew = "httpie"
+distro = "httpie"
+
+[[package]]
+id = "just"
+name = "just"
+commands = ["just"]
+winget = "Casey.Just"
+scoop = "just"
+brew = "just"
+distro = "just"
+
+[[package]]
+id = "hyperfine"
+name = "hyperfine"
+commands = ["hyperfine"]
+winget = "sharkdp.hyperfine"
+scoop = "hyperfine"
+brew = "hyperfine"
+distro = "hyperfine"
+
+[[package]]
+id = "tokei"
+name = "tokei"
+commands = ["tokei"]
+winget = "XAMPPRocky.Tokei"
+scoop = "tokei"
+brew = "tokei"
+dnf = "tokei"
+pacman = "tokei"
+
+[[package]]
+id = "dust"
+name = "dust"
+commands = ["dust"]
+winget = "bootandy.dust"
+scoop = "dust"
+brew = "dust"
+pacman = "dust"
+
+[[package]]
+id = "glow"
+name = "Glow"
+commands = ["glow"]
+winget = "charmbracelet.glow"
+scoop = "glow"
+brew = "glow"
+pacman = "glow"
+
+[[package]]
+id = "shellcheck"
+name = "ShellCheck"
+commands = ["shellcheck"]
+winget = "koalaman.shellcheck"
+scoop = "shellcheck"
+brew = "shellcheck"
+apt = "shellcheck"
+dnf = "ShellCheck"
+pacman = "shellcheck"
+zypper = "ShellCheck"
+
+[[package]]
+id = "pandoc"
+name = "Pandoc"
+commands = ["pandoc"]
+winget = "JohnMacFarlane.Pandoc"
+scoop = "pandoc"
+brew = "pandoc"
+distro = "pandoc"
+pacman = "pandoc-cli"
+zypper = "pandoc-cli"
+
+[[package]]
+id = "graphviz"
+name = "Graphviz"
+commands = ["dot"]
+winget = "Graphviz.Graphviz"
+scoop = "graphviz"
+brew = "graphviz"
+distro = "graphviz"
+
+[[package]]
+id = "ffmpeg"
+name = "FFmpeg"
+commands = ["ffmpeg"]
+winget = "Gyan.FFmpeg"
+scoop = "ffmpeg"
+brew = "ffmpeg"
+apt = "ffmpeg"
+dnf = "ffmpeg-free"
+pacman = "ffmpeg"
+zypper = "ffmpeg"
+
+[[package]]
+id = "imagemagick"
+name = "ImageMagick"
+commands = ["magick"]
+winget = "ImageMagick.ImageMagick"
+scoop = "imagemagick"
+brew = "imagemagick"
+apt = "imagemagick"
+dnf = "ImageMagick"
+pacman = "imagemagick"
+zypper = "ImageMagick"
+
+[[package]]
+id = "gnupg"
+name = "GnuPG"
+commands = ["gpg"]
+winget = "GnuPG.GnuPG"
+scoop = "gpg"
+brew = "gnupg"
+apt = "gnupg"
+dnf = "gnupg2"
+pacman = "gnupg"
+zypper = "gpg2"
+
+[[package]]
+id = "age"
+name = "age"
+commands = ["age"]
+winget = "FiloSottile.age"
+scoop = "age"
+brew = "age"
+distro = "age"
+
+[[package]]
+id = "sops"
+name = "SOPS"
+commands = ["sops"]
+winget = ["SecretsOPerationS.SOPS", "Mozilla.SOPS"]
+scoop = "sops"
+brew = "sops"
+pacman = "sops"
+
+[[package]]
+id = "mkcert"
+name = "mkcert"
+commands = ["mkcert"]
+winget = "FiloSottile.mkcert"
+scoop = "mkcert"
+brew = "mkcert"
+pacman = "mkcert"
+
+[[package]]
+id = "nmap"
+name = "Nmap"
+commands = ["nmap"]
+winget = "Insecure.Nmap"
+scoop = "nmap"
+brew = "nmap"
+distro = "nmap"
+
+[[package]]
+id = "rclone"
+name = "rclone"
+commands = ["rclone"]
+winget = "Rclone.Rclone"
+scoop = "rclone"
+brew = "rclone"
+distro = "rclone"
+
+[[package]]
+id = "putty"
+name = "PuTTY"
+commands = ["putty"]
+winget = "PuTTY.PuTTY"
+scoop = "putty"
+brew = "putty"
+distro = "putty"
+
+# Build tools and compilers
+
+[[package]]
+id = "make"
+name = "GNU Make"
+commands = ["make"]
+winget = "ezwinports.make"
+scoop = "make"
+brew = "make"
+distro = "make"
+
+[[package]]
+id = "cmake"
+name = "CMake"
+commands = ["cmake"]
+winget = "Kitware.CMake"
+scoop = "cmake"
+brew = "cmake"
+distro = "cmake"
+
+[[package]]
+id = "ninja"
+name = "Ninja"
+commands = ["ninja"]
+winget = "Ninja-build.Ninja"
+scoop = "ninja"
+brew = "ninja"
+apt = "ninja-build"
+dnf = "ninja-build"
+pacman = "ninja"
+zypper = "ninja"
+
+[[package]]
+id = "gcc"
+name = "GCC"
+commands = ["gcc"]
+scoop = "gcc"
+brew = "gcc"
+distro = "gcc"
+
+[[package]]
+id = "llvm"
+name = "LLVM and Clang"
+commands = ["clang"]
+winget = "LLVM.LLVM"
+scoop = "llvm"
+brew = "llvm"
+distro = "clang"
+
+[[package]]
+id = "protobuf"
+name = "Protocol Buffers compiler"
+commands = ["protoc"]
+winget = "Google.Protobuf"
+scoop = "protobuf"
+brew = "protobuf"
+apt = "protobuf-compiler"
+dnf = "protobuf-compiler"
+pacman = "protobuf"
+zypper = "protobuf-devel"
+
+[[package]]
+id = "golangci-lint"
+name = "golangci-lint"
+commands = ["golangci-lint"]
+winget = "GolangCI.golangci-lint"
+scoop = "golangci-lint"
+brew = "golangci-lint"
+pacman = "golangci-lint"
+
+# Languages and runtimes. Runtimes moved with mise keep their exact version;
+# these entries cover runtimes installed through a package manager.
+
+[[package]]
+id = "python"
+name = "Python 3"
+commands = ["python3"]
+winget = ["Python.Python.3.13", "Python.Python.3.12", "Python.Python.3.11", "Python.Python.3.14", "Python.PythonInstallManager"]
+scoop = "python"
+brew = ["python@3.13", "python@3.14", "python@3.12"]
+apt = "python3"
+dnf = "python3"
+pacman = "python"
+zypper = ["python313", "python314", "python3"]
+
+[[package]]
+id = "node"
+name = "Node.js"
+commands = ["node", "npm"]
+winget = ["OpenJS.NodeJS.LTS", "OpenJS.NodeJS"]
+scoop = ["nodejs-lts", "nodejs"]
+brew = "node"
+apt = "nodejs"
+dnf = "nodejs"
+pacman = "nodejs"
+zypper = "nodejs-default"
+
+[[package]]
+id = "go"
+name = "Go"
+commands = ["go"]
+winget = "GoLang.Go"
+scoop = "go"
+brew = "go"
+apt = "golang-go"
+dnf = "golang"
+pacman = "go"
+zypper = "go"
+
+[[package]]
+id = "rustup"
+name = "Rust (rustup)"
+commands = ["rustup", "cargo"]
+winget = "Rustlang.Rustup"
+scoop = "rustup"
+brew = "rustup"
+apt = "rustup"
+dnf = "rustup"
+pacman = "rustup"
+
+[[package]]
+id = "deno"
+name = "Deno"
+commands = ["deno"]
+winget = "DenoLand.Deno"
+scoop = "deno"
+brew = "deno"
+pacman = "deno"
+
+[[package]]
+id = "bun"
+name = "Bun"
+commands = ["bun"]
+winget = "Oven-sh.Bun"
+scoop = "bun"
+brew = "oven-sh/bun/bun"
+
+[[package]]
+id = "jdk"
+name = "Java Development Kit"
+commands = ["java", "javac"]
+winget = ["EclipseAdoptium.Temurin.21.JDK", "EclipseAdoptium.Temurin.17.JDK", "EclipseAdoptium.Temurin.25.JDK", "Microsoft.OpenJDK.21", "Microsoft.OpenJDK.17", "Oracle.JDK.21"]
+scoop = ["temurin21-jdk", "temurin17-jdk", "openjdk"]
+brew = "openjdk"
+apt = "default-jdk"
+dnf = "java-latest-openjdk-devel"
+pacman = "jdk-openjdk"
+
+[[package]]
+id = "maven"
+name = "Apache Maven"
+commands = ["mvn"]
+scoop = "maven"
+brew = "maven"
+distro = "maven"
+
+[[package]]
+id = "gradle"
+name = "Gradle"
+commands = ["gradle"]
+scoop = "gradle"
+brew = "gradle"
+pacman = "gradle"
+
+[[package]]
+id = "kotlin"
+name = "Kotlin"
+commands = ["kotlinc"]
+scoop = "kotlin"
+brew = "kotlin"
+pacman = "kotlin"
+
+[[package]]
+id = "dotnet-runtime"
+name = ".NET runtime"
+winget = ["Microsoft.DotNet.Runtime.8", "Microsoft.DotNet.Runtime.9", "Microsoft.DotNet.Runtime.10", "Microsoft.DotNet.Runtime.6", "Microsoft.DotNet.AspNetCore.8", "Microsoft.DotNet.AspNetCore.9", "Microsoft.DotNet.AspNetCore.6"]
+brew-cask = "dotnet-runtime"
+apt = "dotnet-runtime-8.0"
+dnf = "dotnet-runtime-8.0"
+pacman = "dotnet-runtime"
+
+[[package]]
+id = "dotnet-sdk"
+name = ".NET SDK"
+commands = ["dotnet"]
+winget = ["Microsoft.DotNet.SDK.8", "Microsoft.DotNet.SDK.9", "Microsoft.DotNet.SDK.10"]
+scoop = "dotnet-sdk"
+brew-cask = "dotnet-sdk"
+apt = "dotnet-sdk-8.0"
+dnf = "dotnet-sdk-8.0"
+pacman = "dotnet-sdk"
+
+[[package]]
+id = "php"
+name = "PHP"
+commands = ["php"]
+scoop = "php"
+brew = "php"
+distro = "php"
+zypper = "php8"
+
+[[package]]
+id = "composer"
+name = "Composer"
+commands = ["composer"]
+scoop = "composer"
+brew = "composer"
+distro = "composer"
+zypper = "php-composer2"
+
+[[package]]
+id = "ruby"
+name = "Ruby"
+commands = ["ruby"]
+winget = ["RubyInstallerTeam.Ruby.3.3", "RubyInstallerTeam.Ruby.3.4", "RubyInstallerTeam.RubyWithDevKit.3.3"]
+scoop = "ruby"
+brew = "ruby"
+apt = "ruby-full"
+dnf = "ruby"
+pacman = "ruby"
+zypper = "ruby"
+
+[[package]]
+id = "erlang"
+name = "Erlang/OTP"
+commands = ["erl"]
+winget = "Erlang.ErlangOTP"
+scoop = "erlang"
+brew = "erlang"
+distro = "erlang"
+
+[[package]]
+id = "elixir"
+name = "Elixir"
+commands = ["elixir"]
+scoop = "elixir"
+brew = "elixir"
+distro = "elixir"
+
+[[package]]
+id = "zig"
+name = "Zig"
+commands = ["zig"]
+winget = "zig.zig"
+scoop = "zig"
+brew = "zig"
+pacman = "zig"
+
+[[package]]
+id = "lua"
+name = "Lua"
+commands = ["lua"]
+winget = "DEVCOM.Lua"
+scoop = "lua"
+brew = "lua"
+apt = "lua5.4"
+dnf = "lua"
+pacman = "lua"
+
+# Version managers and language package tools
+
+[[package]]
+id = "mise"
+name = "mise"
+commands = ["mise"]
+winget = "jdx.mise"
+scoop = "mise"
+brew = "mise"
+pacman = "mise"
+
+[[package]]
+id = "uv"
+name = "uv"
+commands = ["uv"]
+winget = "astral-sh.uv"
+scoop = "uv"
+brew = "uv"
+pacman = "uv"
+
+[[package]]
+id = "pipx"
+name = "pipx"
+commands = ["pipx"]
+scoop = "pipx"
+brew = "pipx"
+apt = "pipx"
+dnf = "pipx"
+pacman = "python-pipx"
+
+[[package]]
+id = "yarn"
+name = "Yarn"
+commands = ["yarn"]
+winget = "Yarn.Yarn"
+scoop = "yarn"
+brew = "yarn"
+pacman = "yarn"
+
+[[package]]
+id = "pnpm"
+name = "pnpm"
+commands = ["pnpm"]
+winget = "pnpm.pnpm"
+scoop = "pnpm"
+brew = "pnpm"
+pacman = "pnpm"
+
+# Containers, cloud and infrastructure
+
+[[package]]
+id = "docker"
+name = "Docker"
+commands = ["docker"]
+winget = "Docker.DockerDesktop"
+brew-cask = "docker-desktop"
+apt = "docker.io"
+dnf = "moby-engine"
+pacman = "docker"
+zypper = "docker"
+
+[[package]]
+id = "podman"
+name = "Podman"
+commands = ["podman"]
+winget = "RedHat.Podman"
+scoop = "podman"
+brew = "podman"
+distro = "podman"
+
+[[package]]
+id = "kubectl"
+name = "kubectl"
+commands = ["kubectl"]
+winget = "Kubernetes.kubectl"
+scoop = "kubectl"
+brew = "kubernetes-cli"
+dnf = "kubernetes-client"
+pacman = "kubectl"
+snap = "kubectl"
+
+[[package]]
+id = "helm"
+name = "Helm"
+commands = ["helm"]
+winget = "Helm.Helm"
+scoop = "helm"
+brew = "helm"
+pacman = "helm"
+snap = "helm"
+
+[[package]]
+id = "k9s"
+name = "k9s"
+commands = ["k9s"]
+winget = "Derailed.k9s"
+scoop = "k9s"
+brew = "k9s"
+pacman = "k9s"
+
+[[package]]
+id = "minikube"
+name = "minikube"
+commands = ["minikube"]
+winget = "Kubernetes.minikube"
+scoop = "minikube"
+brew = "minikube"
+pacman = "minikube"
+
+[[package]]
+id = "kind"
+name = "kind"
+commands = ["kind"]
+winget = "Kubernetes.kind"
+scoop = "kind"
+brew = "kind"
+pacman = "kind"
+
+[[package]]
+id = "terraform"
+name = "Terraform"
+commands = ["terraform"]
+winget = "Hashicorp.Terraform"
+scoop = "terraform"
+brew = "hashicorp/tap/terraform"
+pacman = "terraform"
+snap = "terraform"
+
+[[package]]
+id = "opentofu"
+name = "OpenTofu"
+commands = ["tofu"]
+winget = "OpenTofu.Tofu"
+scoop = "opentofu"
+brew = "opentofu"
+pacman = "opentofu"
+snap = "opentofu"
+
+[[package]]
+id = "packer"
+name = "Packer"
+commands = ["packer"]
+winget = "Hashicorp.Packer"
+scoop = "packer"
+brew = "hashicorp/tap/packer"
+pacman = "packer"
+
+[[package]]
+id = "pulumi"
+name = "Pulumi"
+commands = ["pulumi"]
+winget = "Pulumi.Pulumi"
+scoop = "pulumi"
+brew = "pulumi"
+pacman = "pulumi"
+
+[[package]]
+id = "ansible"
+name = "Ansible"
+commands = ["ansible"]
+brew = "ansible"
+distro = "ansible"
+
+[[package]]
+id = "awscli"
+name = "AWS CLI"
+commands = ["aws"]
+winget = "Amazon.AWSCLI"
+scoop = "aws"
+brew = "awscli"
+dnf = "awscli2"
+pacman = "aws-cli-v2"
+snap = "aws-cli"
+
+[[package]]
+id = "azure-cli"
+name = "Azure CLI"
+commands = ["az"]
+winget = "Microsoft.AzureCLI"
+scoop = "azure-cli"
+pacman = "azure-cli"
+
+[[package]]
+id = "gcloud"
+name = "Google Cloud CLI"
+commands = ["gcloud"]
+winget = "Google.CloudSDK"
+scoop = "gcloud"
+brew-cask = "gcloud-cli"
+snap = "google-cloud-cli"
+
+[[package]]
+id = "act"
+name = "act"
+commands = ["act"]
+winget = "nektos.act"
+scoop = "act"
+brew = "act"
+pacman = "act"
+
+[[package]]
+id = "dive"
+name = "dive"
+commands = ["dive"]
+winget = "wagoodman.dive"
+scoop = "dive"
+brew = "dive"
+pacman = "dive"
+
+[[package]]
+id = "ngrok"
+name = "ngrok"
+commands = ["ngrok"]
+winget = "Ngrok.Ngrok"
+scoop = "ngrok"
+brew-cask = "ngrok"
+snap = "ngrok"
+
+[[package]]
+id = "caddy"
+name = "Caddy"
+commands = ["caddy"]
+winget = "CaddyServer.Caddy"
+scoop = "caddy"
+brew = "caddy"
+distro = "caddy"
+
+[[package]]
+id = "nginx"
+name = "nginx"
+commands = ["nginx"]
+scoop = "nginx"
+brew = "nginx"
+distro = "nginx"
+
+[[package]]
+id = "virtualbox"
+name = "VirtualBox"
+winget = "Oracle.VirtualBox"
+brew-cask = "virtualbox"
+apt = "virtualbox"
+pacman = "virtualbox"
+
+[[package]]
+id = "ollama"
+name = "Ollama"
+commands = ["ollama"]
+winget = "Ollama.Ollama"
+brew = "ollama"
+pacman = "ollama"
+
+[[package]]
+id = "tailscale"
+name = "Tailscale"
+commands = ["tailscale"]
+winget = "Tailscale.Tailscale"
+brew = "tailscale"
+pacman = "tailscale"
+
+# Databases
+
+[[package]]
+id = "sqlite"
+name = "SQLite"
+commands = ["sqlite3"]
+winget = "SQLite.SQLite"
+scoop = "sqlite"
+brew = "sqlite"
+apt = "sqlite3"
+dnf = "sqlite"
+pacman = "sqlite"
+zypper = "sqlite3"
+
+[[package]]
+id = "postgresql"
+name = "PostgreSQL"
+commands = ["psql"]
+winget = ["PostgreSQL.PostgreSQL.17", "PostgreSQL.PostgreSQL.16", "PostgreSQL.PostgreSQL.15"]
+scoop = "postgresql"
+brew = "postgresql@17"
+apt = "postgresql"
+dnf = "postgresql-server"
+pacman = "postgresql"
+
+[[package]]
+id = "mysql"
+name = "MySQL"
+commands = ["mysql"]
+winget = "Oracle.MySQL"
+scoop = "mysql"
+brew = "mysql"
+apt = "mysql-server"
+dnf = ["mysql8.4-server", "community-mysql-server"]
+
+[[package]]
+id = "redis"
+name = "Redis"
+commands = ["redis-server"]
+brew = "redis"
+apt = "redis-server"
+dnf = ["valkey-compat-redis", "redis"]
+pacman = "valkey"
+
+[[package]]
+id = "mongosh"
+name = "MongoDB Shell"
+commands = ["mongosh"]
+winget = "MongoDB.Shell"
+scoop = "mongosh"
+brew = "mongosh"
+
+[[package]]
+id = "dbeaver"
+name = "DBeaver Community"
+winget = ["DBeaver.DBeaver.Community", "dbeaver.dbeaver"]
+brew-cask = "dbeaver-community"
+flatpak = "io.dbeaver.DBeaverCommunity"
+snap = "dbeaver-ce"
+
+# Editors and IDEs
+
+[[package]]
+id = "vscode"
+name = "Visual Studio Code"
+commands = ["code"]
+winget = "Microsoft.VisualStudioCode"
+scoop = "vscode"
+brew-cask = "visual-studio-code"
+flatpak = "com.visualstudio.code"
+snap = "code"
+
+[[package]]
+id = "vscodium"
+name = "VSCodium"
+commands = ["codium"]
+winget = "VSCodium.VSCodium"
+scoop = "vscodium"
+brew-cask = "vscodium"
+flatpak = "com.vscodium.codium"
+snap = "codium"
+
+[[package]]
+id = "cursor"
+name = "Cursor"
+winget = "Anysphere.Cursor"
+
+[[package]]
+id = "zed"
+name = "Zed"
+winget = "ZedIndustries.Zed"
+brew-cask = "zed"
+flatpak = "dev.zed.Zed"
+
+[[package]]
+id = "sublime-text"
+name = "Sublime Text"
+winget = "SublimeHQ.SublimeText.4"
+scoop = "sublime-text"
+brew-cask = "sublime-text"
+flatpak = "com.sublimetext.three"
+snap = "sublime-text"
+
+[[package]]
+id = "neovim"
+name = "Neovim"
+commands = ["nvim"]
+winget = "Neovim.Neovim"
+scoop = "neovim"
+brew = "neovim"
+distro = "neovim"
+flatpak = "io.neovim.nvim"
+
+[[package]]
+id = "vim"
+name = "Vim"
+commands = ["vim"]
+winget = "vim.vim"
+scoop = "vim"
+brew = "vim"
+apt = "vim"
+dnf = "vim-enhanced"
+pacman = "vim"
+zypper = "vim"
+
+[[package]]
+id = "emacs"
+name = "GNU Emacs"
+commands = ["emacs"]
+winget = "GNU.Emacs"
+scoop = "emacs"
+brew-cask = "emacs-app"
+distro = "emacs"
+
+[[package]]
+id = "helix"
+name = "Helix"
+commands = ["hx"]
+winget = "Helix.Helix"
+scoop = "helix"
+brew = "helix"
+dnf = "helix"
+pacman = "helix"
+
+[[package]]
+id = "micro"
+name = "micro"
+commands = ["micro"]
+winget = "zyedidia.micro"
+scoop = "micro"
+brew = "micro"
+distro = "micro"
+zypper = "micro-editor"
+
+[[package]]
+id = "nano"
+name = "GNU nano"
+commands = ["nano"]
+brew = "nano"
+distro = "nano"
+
+[[package]]
+id = "jetbrains-toolbox"
+name = "JetBrains Toolbox"
+winget = "JetBrains.Toolbox"
+scoop = "jetbrains-toolbox"
+brew-cask = "jetbrains-toolbox"
+
+[[package]]
+id = "intellij-idea-community"
+name = "IntelliJ IDEA Community"
+winget = "JetBrains.IntelliJIDEA.Community"
+brew-cask = "intellij-idea-ce"
+flatpak = "com.jetbrains.IntelliJ-IDEA-Community"
+snap = "intellij-idea-community"
+
+[[package]]
+id = "intellij-idea-ultimate"
+name = "IntelliJ IDEA Ultimate"
+winget = "JetBrains.IntelliJIDEA.Ultimate"
+brew-cask = "intellij-idea"
+flatpak = "com.jetbrains.IntelliJ-IDEA-Ultimate"
+snap = "intellij-idea-ultimate"
+
+[[package]]
+id = "rustrover"
+name = "RustRover"
+winget = "JetBrains.RustRover"
+brew-cask = "rustrover"
+snap = "rustrover"
+
+[[package]]
+id = "goland"
+name = "GoLand"
+winget = "JetBrains.GoLand"
+brew-cask = "goland"
+snap = "goland"
+
+[[package]]
+id = "webstorm"
+name = "WebStorm"
+winget = "JetBrains.WebStorm"
+brew-cask = "webstorm"
+snap = "webstorm"
+
+[[package]]
+id = "pycharm-community"
+name = "PyCharm Community"
+winget = "JetBrains.PyCharm.Community"
+brew-cask = "pycharm-ce"
+flatpak = "com.jetbrains.PyCharm-Community"
+snap = "pycharm-community"
+
+[[package]]
+id = "android-studio"
+name = "Android Studio"
+winget = "Google.AndroidStudio"
+brew-cask = "android-studio"
+flatpak = "com.google.AndroidStudio"
+snap = "android-studio"
+
+[[package]]
+id = "meld"
+name = "Meld"
+distro = "meld"
+flatpak = "org.gnome.meld"
+
+# Terminals
+
+[[package]]
+id = "wezterm"
+name = "WezTerm"
+winget = "wez.wezterm"
+scoop = "wezterm"
+brew-cask = "wezterm"
+flatpak = "org.wezfurlong.wezterm"
+
+[[package]]
+id = "alacritty"
+name = "Alacritty"
+winget = "Alacritty.Alacritty"
+scoop = "alacritty"
+brew-cask = "alacritty"
+distro = "alacritty"
+
+[[package]]
+id = "kitty"
+name = "kitty"
+brew-cask = "kitty"
+distro = "kitty"
+
+# Developer applications
+
+[[package]]
+id = "postman"
+name = "Postman"
+winget = "Postman.Postman"
+brew-cask = "postman"
+flatpak = "com.getpostman.Postman"
+snap = "postman"
+
+[[package]]
+id = "insomnia"
+name = "Insomnia"
+winget = "Insomnia.Insomnia"
+brew-cask = "insomnia"
+
+[[package]]
+id = "wireshark"
+name = "Wireshark"
+winget = "WiresharkFoundation.Wireshark"
+brew-cask = "wireshark-app"
+distro = "wireshark"
+pacman = "wireshark-qt"
+
+# Browsers and everyday applications
+
+[[package]]
+id = "firefox"
+name = "Firefox"
+winget = "Mozilla.Firefox"
+scoop = "firefox"
+brew-cask = "firefox"
+dnf = "firefox"
+pacman = "firefox"
+flatpak = "org.mozilla.firefox"
+snap = "firefox"
+
+[[package]]
+id = "edge"
+name = "Microsoft Edge"
+winget = "Microsoft.Edge"
+brew-cask = "microsoft-edge"
+flatpak = "com.microsoft.Edge"
+
+[[package]]
+id = "claude"
+name = "Claude"
+winget = "Anthropic.Claude"
+brew-cask = "claude"
+
+[[package]]
+id = "chatgpt"
+name = "ChatGPT"
+winget = "OpenAI.ChatGPT"
+brew-cask = "chatgpt"
+
+[[package]]
+id = "chrome"
+name = "Google Chrome"
+winget = "Google.Chrome"
+brew-cask = "google-chrome"
+flatpak = "com.google.Chrome"
+
+[[package]]
+id = "brave"
+name = "Brave"
+winget = "Brave.Brave"
+brew-cask = "brave-browser"
+flatpak = "com.brave.Browser"
+snap = "brave"
+
+[[package]]
+id = "slack"
+name = "Slack"
+winget = "SlackTechnologies.Slack"
+brew-cask = "slack"
+flatpak = "com.slack.Slack"
+snap = "slack"
+
+[[package]]
+id = "discord"
+name = "Discord"
+winget = "Discord.Discord"
+brew-cask = "discord"
+flatpak = "com.discordapp.Discord"
+snap = "discord"
+
+[[package]]
+id = "zoom"
+name = "Zoom"
+winget = "Zoom.Zoom"
+brew-cask = "zoom"
+flatpak = "us.zoom.Zoom"
+
+[[package]]
+id = "teams"
+name = "Microsoft Teams"
+winget = "Microsoft.Teams"
+brew-cask = "microsoft-teams"
+
+[[package]]
+id = "telegram"
+name = "Telegram"
+winget = "Telegram.TelegramDesktop"
+brew-cask = "telegram"
+flatpak = "org.telegram.desktop"
+snap = "telegram-desktop"
+
+[[package]]
+id = "spotify"
+name = "Spotify"
+winget = "Spotify.Spotify"
+brew-cask = "spotify"
+flatpak = "com.spotify.Client"
+snap = "spotify"
+
+[[package]]
+id = "obsidian"
+name = "Obsidian"
+winget = "Obsidian.Obsidian"
+brew-cask = "obsidian"
+flatpak = "md.obsidian.Obsidian"
+snap = "obsidian"
+
+[[package]]
+id = "notion"
+name = "Notion"
+winget = "Notion.Notion"
+brew-cask = "notion"
+
+[[package]]
+id = "1password"
+name = "1Password"
+winget = "AgileBits.1Password"
+brew-cask = "1password"
+
+[[package]]
+id = "bitwarden"
+name = "Bitwarden"
+winget = "Bitwarden.Bitwarden"
+brew-cask = "bitwarden"
+flatpak = "com.bitwarden.desktop"
+snap = "bitwarden"
+
+[[package]]
+id = "keepassxc"
+name = "KeePassXC"
+winget = "KeePassXCTeam.KeePassXC"
+scoop = "keepassxc"
+brew-cask = "keepassxc"
+distro = "keepassxc"
+flatpak = "org.keepassxc.KeePassXC"
+
+[[package]]
+id = "vlc"
+name = "VLC"
+winget = "VideoLAN.VLC"
+brew-cask = "vlc"
+distro = "vlc"
+flatpak = "org.videolan.VLC"
+snap = "vlc"
+
+[[package]]
+id = "gimp"
+name = "GIMP"
+winget = ["GIMP.GIMP.3", "GIMP.GIMP"]
+brew-cask = "gimp"
+distro = "gimp"
+flatpak = "org.gimp.GIMP"
+
+[[package]]
+id = "inkscape"
+name = "Inkscape"
+winget = "Inkscape.Inkscape"
+brew-cask = "inkscape"
+distro = "inkscape"
+flatpak = "org.inkscape.Inkscape"
+
+[[package]]
+id = "obs-studio"
+name = "OBS Studio"
+winget = "OBSProject.OBSStudio"
+brew-cask = "obs"
+apt = "obs-studio"
+pacman = "obs-studio"
+flatpak = "com.obsproject.Studio"

@@ -1,0 +1,30 @@
+# Packages installed with apt on Debian, Ubuntu and their derivatives.
+api = 1
+name = "apt"
+version = "0.1.0"
+description = "Packages installed with apt (Debian, Ubuntu)"
+homepage = "https://wiki.debian.org/Apt"
+platforms = ["linux"]
+priority = 10
+
+[detect]
+any_command = ["apt-get", "apt-mark"]
+
+# Packages the person asked for, not the ones pulled in as dependencies.
+[[collect]]
+kind = "package"
+command = ["apt-mark", "showmanual"]
+pattern = '^(?P<name>[a-z0-9][a-z0-9+.:-]+)\s*$'
+per_line = true
+source = "apt"
+
+[prepare]
+description = "Refresh the apt package lists"
+command = ["apt-get", "update"]
+requires = ["apt-get"]
+elevated = true
+
+[install.package]
+command = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "{name}"]
+requires = ["apt-get"]
+elevated = true

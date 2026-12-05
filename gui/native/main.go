@@ -7,8 +7,9 @@
 
 // Command molt-gui runs the Molt interface in a native window. It is a thin
 // shell over the same pages and engine as "molt gui", hosted in a WebView
-// (WebView2 on Windows) through Wails. It is a separate Go module so that the
-// main module has no dependency on Wails.
+// (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) through
+// Wails. It is a separate Go module so that the main module has no
+// dependency on Wails.
 package main
 
 import (
@@ -17,10 +18,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/leoemaxie/molt/internal/cli"
 	"github.com/leoemaxie/molt/internal/gui"
@@ -42,21 +40,29 @@ func main() {
 		log.Fatal(err)
 	}
 
-	err = wails.Run(&options.App{
+	app := application.New(application.Options{
+		Name:        "Molt",
+		Description: "Move a developer environment to a new computer",
+		// There are no static assets. Every request, including the page
+		// itself, is answered in process by the Molt handler; nothing listens
+		// on a network port.
+		Assets:     application.AssetOptions{Handler: srv.NativeHandler(), DisableLogging: true},
+		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown: cancel,
+	})
+
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Molt",
 		Width:            1040,
 		Height:           780,
 		MinWidth:         640,
 		MinHeight:        480,
-		BackgroundColour: &options.RGBA{R: 246, G: 247, B: 249, A: 255},
-		// There are no static assets. Every request, including the page
-		// itself, is answered in process by the Molt handler; nothing listens
-		// on a network port.
-		AssetServer: &assetserver.Options{Handler: srv.NativeHandler()},
-		OnShutdown:  func(context.Context) { cancel() },
-		Windows:     &windows.Options{Theme: windows.SystemDefault},
+		BackgroundColour: application.NewRGB(246, 247, 249),
+		URL:              "/",
+		Windows:          application.WindowsWindow{Theme: application.SystemDefault},
 	})
-	if err != nil {
+
+	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

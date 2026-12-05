@@ -1,0 +1,22 @@
+# Applications installed with Homebrew casks on macOS.
+api = 1
+name = "brew-cask"
+version = "0.1.0"
+description = "Applications installed with Homebrew casks"
+homepage = "https://formulae.brew.sh/cask/"
+platforms = ["darwin"]
+priority = 11
+
+[detect]
+any_command = ["brew"]
+
+[[collect]]
+kind = "package"
+command = ["brew", "list", "--cask", "--versions"]
+pattern = '^(?P<name>[a-z0-9@+._/-]+)(?:\s+(?P<version>\S+))?'
+per_line = true
+source = "brew-cask"
+
+[install.package]
+command = ["brew", "install", "--cask", "{name}"]
+requires = ["brew"]

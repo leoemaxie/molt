@@ -395,7 +395,7 @@ func (Repos) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]
 			continue
 		}
 
-		path := it.Attrs["path"]
+		path := localRepoPath(it.Attrs["path"], env.Platform.OS())
 
 		a := pluginapi.Action{
 			Plugin: "repos", ItemID: it.ID, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending,
@@ -522,4 +522,22 @@ func repoFindings(ctx context.Context, env *plugin.Env, it manifest.Item, dir st
 	}
 
 	return out
+}
+
+// localRepoPath keeps a repository's place when it moves to another
+// operating system. Paths under the home folder ("~/src/app") work
+// everywhere. An absolute path from another system moves under the home
+// folder: D:/code/app becomes ~/code/app on Linux, and /srv/app becomes
+// ~/srv/app on Windows.
+func localRepoPath(p, goos string) string {
+	switch {
+	case strings.HasPrefix(p, "~/") || p == "~":
+		return p
+	case goos != "windows" && len(p) >= 3 && p[1] == ':' && strings.ContainsRune(`/\`, rune(p[2])):
+		return "~/" + strings.ReplaceAll(p[3:], `\`, "/")
+	case goos == "windows" && strings.HasPrefix(p, "/"):
+		return "~" + p
+	}
+
+	return p
 }

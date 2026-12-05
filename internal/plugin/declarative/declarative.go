@@ -42,7 +42,18 @@ type Spec struct {
 	Detect  Detect             `toml:"detect"`
 	Collect []CollectRule      `toml:"collect"`
 	Install map[string]Install `toml:"install"` // keyed by item kind
+	Prepare *Prepare           `toml:"prepare"`
 	Share   []ShareRule        `toml:"share"`
+}
+
+// Prepare is one command that runs before the plugin's first install in a
+// plan, such as refreshing package lists or adding a package source. It is
+// planned only when at least one install is pending.
+type Prepare struct {
+	Description string   `toml:"description"`
+	Command     []string `toml:"command"`
+	Requires    []string `toml:"requires"`
+	Elevated    bool     `toml:"elevated"`
 }
 
 // ShareRule offers a folder, usually a package cache, for transfer over the
@@ -194,6 +205,16 @@ func (s *Spec) compile() error {
 
 		if len(in.Command) == 0 {
 			errs = append(errs, fmt.Errorf("install.%s: command is empty", kind))
+		}
+	}
+
+	if s.Prepare != nil {
+		if len(s.Prepare.Command) == 0 {
+			errs = append(errs, errors.New("prepare: command is empty"))
+		}
+
+		if s.Prepare.Description == "" {
+			errs = append(errs, errors.New("prepare: description is empty"))
 		}
 	}
 
@@ -366,6 +387,15 @@ func (p *Plugin) Plan(ctx context.Context, env *plugin.Env, items []manifest.Ite
 		}
 
 		out = append(out, a)
+	}
+
+	if pr := p.spec.Prepare; pr != nil && slices.ContainsFunc(out, func(a pluginapi.Action) bool {
+		return a.Type == pluginapi.ActionExec && a.Status == pluginapi.StatusPending
+	}) {
+		out = append([]pluginapi.Action{{
+			Plugin: p.spec.Name, Type: pluginapi.ActionExec, Status: pluginapi.StatusPending,
+			Description: pr.Description, Command: pr.Command, Requires: pr.Requires, Elevated: pr.Elevated,
+		}}, out...)
 	}
 
 	return out, nil

@@ -243,3 +243,27 @@ func TestDiscover(t *testing.T) {
 		t.Fatalf("still answering: %+v", got)
 	}
 }
+
+func TestResolveShareDestAcrossSystems(t *testing.T) {
+	home := t.TempDir()
+	npm := ShareInfo{Name: "node-npm-cache", Path: "~/AppData/Local/npm-cache"}
+	local := map[string]string{"node-npm-cache": "~/.npm"}
+
+	same, err := ResolveShareDest(home, npm, "windows", "windows", local)
+	if err != nil || same != filepath.Join(home, "AppData", "Local", "npm-cache") {
+		t.Errorf("same system: %q %v", same, err)
+	}
+
+	cross, err := ResolveShareDest(home, npm, "windows", "linux", local)
+	if err != nil || cross != filepath.Join(home, ".npm") {
+		t.Errorf("across systems: %q %v", cross, err)
+	}
+
+	if _, err := ResolveShareDest(home, ShareInfo{Name: "scoop-cache", Path: "~/scoop/cache"}, "windows", "linux", local); err == nil {
+		t.Error("a share with no place here must be refused")
+	}
+
+	if _, err := ResolveShareDest(home, npm, "windows", "linux", map[string]string{"node-npm-cache": "~/.ssh/x"}); err == nil {
+		t.Error("protected folders stay protected across systems")
+	}
+}

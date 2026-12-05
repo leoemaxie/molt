@@ -323,3 +323,30 @@ func (e *Engine) measureShare(pluginName string, sp pluginapi.ShareSpec) (manife
 
 	return manifest.Share{Name: pluginName + "-" + sp.Name, Plugin: pluginName, Description: sp.Description, Path: sp.Path, Files: files, Bytes: size}, true
 }
+
+// LocalShares returns where each share would live on this machine, keyed by
+// its manifest name ("node-npm-cache"). A pull from a computer with another
+// operating system uses it to put a cache where this machine's tools look,
+// since the same cache sits in a different folder on each system.
+func (e *Engine) LocalShares(ctx context.Context) map[string]string {
+	out := map[string]string{}
+
+	for _, en := range e.Registry.For(e.Env.Platform.OS()) {
+		sh, ok := plugin.As[plugin.Sharer](en.Plugin, pluginapi.CapShare)
+		if !ok {
+			continue
+		}
+
+		specs, err := sh.Shares(ctx, e.Env)
+		if err != nil {
+			continue
+		}
+
+		name := en.Plugin.Info().Name
+		for _, sp := range specs {
+			out[name+"-"+sp.Name] = sp.Path
+		}
+	}
+
+	return out
+}

@@ -4,6 +4,32 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added for moves between operating systems (v3)
+
+- Moves between any two of Windows, macOS and Linux. Planning translates packages through a catalog of about 160 developer tools (winget `Git.Git` becomes apt `git` or brew `git`), puts captured files in the new system's folders, rewrites home folder paths in environment values both ways, and moves repositories outside the home folder under it. What cannot move is listed with the reason; Windows runtimes and drivers are skipped, and packages the catalog does not know are grouped into one step per manager.
+- Package manager plugins for Homebrew, Homebrew casks, apt, dnf, pacman, zypper, Flatpak and snap. Declarative plugins gain an optional `[prepare]` step, run once before their installs (`apt-get update`, adding Flathub).
+- Real Linux and macOS adapters: persistent variables and PATH in `~/.config/molt/env.sh`, loaded by shell profiles through one marked line; elevated steps run through `sudo`, asked once by `molt apply`. A new system is one small file; see docs/PLATFORMS.md.
+- Missing commands a plan needs are installed through the catalog with the best package manager present, resolving chains such as mise needing curl.
+- `molt pull` from a computer with another operating system puts caches where this system's tools look.
+- `scripts/catalogcheck` checks every catalog name against winget, Homebrew, Flathub, Snapcraft, Scoop, Arch, apt, dnf and zypper; CI runs it weekly.
+
+### Added for 1.0
+
+- The manifest schema 1, plugin API 1 and the CLI's JSON schemas are frozen by tests; docs/COMPATIBILITY.md states the promise.
+- Releases: signed build provenance, SBOMs, deb, rpm and apk packages, the Windows desktop app, and Scoop, Homebrew and winget manifests.
+- `scripts/release-key.sh` creates the official registry signing key outside the repository, trusts it, signs the registry and publishes it to [molt-registry](https://github.com/leoemaxie/molt-registry).
+- `molt serve -listen ADDR` chooses the address to share on; loopback turns discovery off.
+
+### Added for plugins
+
+- Executable plugins capture configuration files through the core (`captures` beside `items`), with the same secret and size checks as the core pack, and may plan copies of their own captures. They offer shares with the new `shares` method. Both are optional additions to API 1.
+- `molt registry build` lists executable plugins from a folder holding `molt-plugin.toml` and their builds, local or hosted by URL, and checks that the build for this machine describes itself as the manifest says.
+
+### Changed
+
+- The native window (`gui/native`) moves to Wails v3 and is built and run on Windows.
+- `AGENTS.md` lists `molt.registry-keygen.v1`, `molt.serve.v1` and `molt.pull.v1`.
+
 ### Added after the first local transfer release
 
 - The bundle travels over the network too. `molt serve` offers it as the reserved share `bundle`, and `molt pull` puts it in `-bundle DIR` (skip with `-no-bundle`). A move is now serve, pull, apply, with no USB drive.

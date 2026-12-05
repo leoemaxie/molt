@@ -1,0 +1,22 @@
+plugin = "dnf"
+name = "fedora with packages installed by hand"
+os = "linux"
+
+[[command]]
+line = "dnf repoquery --userinstalled --queryformat %{name}\n"
+stdout = "gcc\n\ngit\n\nNetworkManager-wifi\n"
+
+[expect]
+detected = true
+exact = true
+[[expect.item]]
+id = "package:dnf:gcc"
+[[expect.item]]
+id = "package:dnf:git"
+[[expect.item]]
+id = "package:dnf:NetworkManager-wifi"
+
+[[plan]]
+kind = "package"
+name = "fd-find"
+command = ["dnf", "install", "-y", "fd-find"]

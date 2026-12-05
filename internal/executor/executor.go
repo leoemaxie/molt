@@ -146,6 +146,12 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 		}
 	}
 
+	if f, ok := env.Platform.(platform.Finisher); ok && !opts.DryRun && res.Done > 0 {
+		if err := f.FinishApply(); err != nil && env.Log != nil {
+			env.Log.Warn("finish apply", "err", err)
+		}
+	}
+
 	return res, nil
 }
 
@@ -163,10 +169,18 @@ func do(ctx context.Context, env *plugin.Env, a pluginapi.Action) (string, error
 			return "", errors.New("empty command")
 		}
 
-		_, err := env.Runner.Run(ctx, a.Command[0], a.Command[1:]...)
-		if err != nil && len(a.Fallback) > 0 && ctx.Err() == nil {
+		cmd, fallback := a.Command, a.Fallback
+		if a.Elevated && !env.Platform.IsElevated() {
+			cmd = env.Platform.ElevateCommand(cmd)
+			if len(fallback) > 0 {
+				fallback = env.Platform.ElevateCommand(fallback)
+			}
+		}
+
+		_, err := env.Runner.Run(ctx, cmd[0], cmd[1:]...)
+		if err != nil && len(fallback) > 0 && ctx.Err() == nil {
 			// The exact version may no longer be offered; take the latest.
-			_, err = env.Runner.Run(ctx, a.Fallback[0], a.Fallback[1:]...)
+			_, err = env.Runner.Run(ctx, fallback[0], fallback[1:]...)
 		}
 
 		if err != nil {

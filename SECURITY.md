@@ -26,7 +26,11 @@ Molt reads a developer's machine and can install software, so its safety rules a
 
 ## Local network transfer
 
-`molt serve` opens a port on your network until you stop it. It serves only the folders listed in the bundle, read only, and only files that appear in its own index, so a request cannot name any other path. The pairing code has two parts: a fingerprint of the session's certificate, which the other computer checks before sending anything, and a 40 bit PIN. After ten wrong PINs the server pauses for a minute, and after fifty it stops. Treat the code like a password for the length of the transfer, and stop sharing afterwards. The transfer is encrypted, files are verified by SHA-256, and `molt pull` refuses to write outside your home folder or into folders that hold credentials. Shares are caches, never keys: the SSH plugin offers none. The bundle is offered too and holds the same content the bundle always holds, with secrets already left out. While sharing, the computer answers a local broadcast with its name and port, which lets another computer find it but proves nothing; the code is never broadcast.
+`molt serve` opens a port on your network until you stop it. It serves only the folders listed in the bundle, read only, and only files that appear in its own index, so a request cannot name any other path. The pairing code has two parts: a fingerprint of the session's certificate, which the other computer checks before sending anything, and a 40 bit PIN.
+
+After ten wrong PINs the server pauses for a minute, and after fifty it stops. Treat the code like a password for the length of the transfer, and stop sharing afterwards. The transfer is encrypted, files are verified by SHA-256, and `molt pull` refuses to write outside your home folder or into folders that hold credentials. Shares are caches, never keys: the SSH plugin offers none.
+
+The bundle is offered too and holds the same content the bundle always holds, with secrets already left out. While sharing, the computer answers a local broadcast with its name and port, which lets another computer find it but proves nothing; the code is never broadcast.
 
 ## Plugins from others
 

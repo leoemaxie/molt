@@ -41,15 +41,16 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: GOOS=windows go vet ./...
+      - run: GOOS=darwin go vet ./...
+      - run: GOOS=freebsd go build ./...
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15
 
-  # The native window is a separate module. A failure in this job does not
-  # block merges.
+  # The native window is a separate module, so the CLI never depends on
+  # Wails.
   native:
     runs-on: windows-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -60,4 +61,4 @@ jobs:
         working-directory: gui/native
         run: |
           go mod tidy
-          go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
+          go build -tags production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .

@@ -29,6 +29,7 @@ func (Shell) Info() pluginapi.Info {
 type shellFile struct {
 	display string
 	path    string // absolute
+	only    string // GOOS the file means something on; empty for any
 }
 
 func shellFiles(env *plugin.Env) []shellFile {
@@ -36,27 +37,27 @@ func shellFiles(env *plugin.Env) []shellFile {
 	at := func(rel ...string) string { return filepath.Join(append([]string{home}, rel...)...) }
 
 	common := []shellFile{
-		{"Starship prompt", at(".config", "starship.toml")},
+		{"Starship prompt", at(".config", "starship.toml"), ""},
 	}
 	if env.Platform.OS() == "windows" {
 		return append(common,
-			shellFile{"PowerShell profile", at("Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1")},
-			shellFile{"Windows PowerShell profile", at("Documents", "WindowsPowerShell", "Microsoft.PowerShell_profile.ps1")},
-			shellFile{"Windows Terminal settings", filepath.Join(env.Platform.LocalDataDir(), "Packages", "Microsoft.WindowsTerminal_8wekyb3d8bbwe", "LocalState", "settings.json")},
-			shellFile{"WSL settings", at(".wslconfig")},
+			shellFile{"PowerShell profile", at("Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1"), "windows"},
+			shellFile{"Windows PowerShell profile", at("Documents", "WindowsPowerShell", "Microsoft.PowerShell_profile.ps1"), "windows"},
+			shellFile{"Windows Terminal settings", filepath.Join(env.Platform.LocalDataDir(), "Packages", "Microsoft.WindowsTerminal_8wekyb3d8bbwe", "LocalState", "settings.json"), "windows"},
+			shellFile{"WSL settings", at(".wslconfig"), "windows"},
 		)
 	}
 
 	return append(common,
-		shellFile{"bash profile", at(".bashrc")},
-		shellFile{"bash login profile", at(".bash_profile")},
-		shellFile{"login profile", at(".profile")},
-		shellFile{"zsh profile", at(".zshrc")},
-		shellFile{"zsh login profile", at(".zprofile")},
-		shellFile{"fish config", at(".config", "fish", "config.fish")},
-		shellFile{"tmux config", at(".tmux.conf")},
-		shellFile{"Vim config", at(".vimrc")},
-		shellFile{"readline config", at(".inputrc")},
+		shellFile{"bash profile", at(".bashrc"), ""},
+		shellFile{"bash login profile", at(".bash_profile"), ""},
+		shellFile{"login profile", at(".profile"), ""},
+		shellFile{"zsh profile", at(".zshrc"), ""},
+		shellFile{"zsh login profile", at(".zprofile"), ""},
+		shellFile{"fish config", at(".config", "fish", "config.fish"), ""},
+		shellFile{"tmux config", at(".tmux.conf"), ""},
+		shellFile{"Vim config", at(".vimrc"), ""},
+		shellFile{"readline config", at(".inputrc"), ""},
 	)
 }
 
@@ -93,6 +94,10 @@ func (Shell) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error
 			errs = append(errs, err)
 
 			continue
+		}
+
+		if f.only != "" {
+			it = onlyOn(it, f.only)
 		}
 
 		items = append(items, it)

@@ -25,7 +25,7 @@ registry:
 
 # The native window is a separate module; see gui/native/README.md.
 native:
-	cd gui/native && go mod tidy && go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
+	cd gui/native && go mod tidy && go build -tags production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
 
 clean:
 	rm -rf molt molt.exe dist

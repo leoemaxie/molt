@@ -22,6 +22,9 @@ type Fake struct {
 	Path     []PathEntry
 	Elevated bool
 	Boot     map[string][]pluginapi.Action
+	// Sudo, when set, prefixes elevated commands the way a Unix adapter does.
+	Sudo     string
+	Finished int // FinishApply calls
 }
 
 // NewFake returns a Fake rooted at home.
@@ -48,6 +51,22 @@ func (f *Fake) RefreshPath() error               { return nil }
 func (f *Fake) ExpandVars(s string) string       { return s }
 func (f *Fake) Executables(name string) []string { return []string{name} }
 func (f *Fake) IsElevated() bool                 { return f.Elevated }
+
+// FinishApply counts calls.
+func (f *Fake) FinishApply() error {
+	f.Finished++
+
+	return nil
+}
+
+// ElevateCommand prefixes Sudo, when set, unless the fake is elevated.
+func (f *Fake) ElevateCommand(cmd []string) []string {
+	if f.Sudo == "" || f.Elevated {
+		return cmd
+	}
+
+	return append([]string{f.Sudo}, cmd...)
+}
 
 func (f *Fake) SetUserEnv(v EnvVar) error {
 	for i := range f.Env {

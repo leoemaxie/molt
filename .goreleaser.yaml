@@ -22,15 +22,109 @@ builds:
       - -X github.com/leoemaxie/molt/internal/version.Commit={{.ShortCommit}}
       - -X github.com/leoemaxie/molt/internal/version.Date={{.Date}}
 
+  # The desktop app: the same interface as "molt gui" in its own window. It
+  # is a separate module so the CLI never depends on Wails. On Windows it
+  # needs no C compiler, so it cross-compiles here; macOS and Linux builds
+  # need their native toolchains and are not released yet.
+  - id: molt-gui
+    dir: gui/native
+    main: .
+    binary: molt-gui
+    env:
+      - CGO_ENABLED=0
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    tags: [production]
+    ldflags:
+      - -s -w -H windowsgui
+      - -X github.com/leoemaxie/molt/internal/version.Version={{.Version}}
+      - -X github.com/leoemaxie/molt/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/leoemaxie/molt/internal/version.Date={{.Date}}
+
 archives:
-  - formats: [tar.gz]
+  - id: molt
+    ids: [molt]
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
         formats: [zip]
     files: [README.md, LICENSE, AGENTS.md]
+  - id: molt-gui
+    ids: [molt-gui]
+    name_template: "molt-gui_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [zip]
+    files: [LICENSE]
+
+# Linux packages, so "apt install ./molt.deb" and friends work.
+nfpms:
+  - id: molt
+    ids: [molt]
+    package_name: molt
+    vendor: Emmanuel Lafenwa
+    homepage: https://github.com/leoemaxie/molt
+    maintainer: Emmanuel Lafenwa <https://github.com/leoemaxie>
+    description: Move a developer environment to a new computer, across Windows, macOS and Linux.
+    license: MIT
+    formats: [deb, rpm, apk]
+    bindir: /usr/bin
 
 checksum:
   name_template: checksums.txt
 
+sboms:
+  - artifacts: archive
+
 changelog:
   use: github
+
+# Package manager channels. Each needs PACKAGES_TOKEN, a token that can
+# push to the repositories below; without it the release still publishes
+# its files and these steps are skipped.
+scoops:
+  - ids: [molt]
+    name: molt
+    homepage: https://github.com/leoemaxie/molt
+    description: Move a developer environment to a new computer.
+    license: MIT
+    skip_upload: '{{ if isEnvSet "PACKAGES_TOKEN" }}false{{ else }}true{{ end }}'
+    repository:
+      owner: leoemaxie
+      name: scoop-bucket
+      token: "{{ .Env.PACKAGES_TOKEN }}"
+
+homebrew_casks:
+  - ids: [molt]
+    name: molt
+    homepage: https://github.com/leoemaxie/molt
+    description: Move a developer environment to a new computer.
+    license: MIT
+    binaries: [molt]
+    skip_upload: '{{ if isEnvSet "PACKAGES_TOKEN" }}false{{ else }}true{{ end }}'
+    repository:
+      owner: leoemaxie
+      name: homebrew-tap
+      token: "{{ .Env.PACKAGES_TOKEN }}"
+
+winget:
+  - ids: [molt]
+    name: Molt
+    publisher: Emmanuel Lafenwa
+    package_identifier: leoemaxie.molt
+    short_description: Move a developer environment to a new computer.
+    license: MIT
+    homepage: https://github.com/leoemaxie/molt
+    publisher_url: https://github.com/leoemaxie
+    tags: [developer-tools, migration, setup, cli]
+    skip_upload: '{{ if isEnvSet "PACKAGES_TOKEN" }}false{{ else }}true{{ end }}'
+    repository:
+      owner: leoemaxie
+      name: winget-pkgs
+      branch: "molt-{{ .Version }}"
+      token: "{{ .Env.PACKAGES_TOKEN }}"
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
