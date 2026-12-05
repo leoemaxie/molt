@@ -34,7 +34,7 @@ Before you open a pull request:
 
 ## Writing style
 
-Docs and messages use plain, standard English, short sentences and no em dashes. Messages tell the user what happened and what to do next.
+Docs and messages use plain, standard English, short sentences. Messages tell the user what happened and what to do next.
 
 ## Commit messages
 

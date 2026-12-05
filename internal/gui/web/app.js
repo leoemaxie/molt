@@ -73,15 +73,21 @@ function show(...nodes) {
 
 function steps(names, current) {
   const nav = $("#steps");
+  if (!names.length) return nav.replaceChildren();
   nav.replaceChildren(
-    ...names.map((n, i) =>
-      h(
-        "span",
-        {
-          class: i === current ? "on" : i < current ? "done" : "",
-          "aria-current": i === current ? "step" : false,
-        },
-        `${i + 1}. ${n}`,
+    h(
+      "ol",
+      { class: "steps-in", style: "list-style:none;margin:0 auto" },
+      names.map((n, i) =>
+        h(
+          "li",
+          {
+            class: "step " + (i === current ? "on" : i < current ? "done" : ""),
+            "aria-current": i === current ? "step" : false,
+          },
+          h("span", { class: "n", "aria-hidden": "true" }, i < current ? "✓" : i + 1),
+          n,
+        ),
       ),
     ),
   );
@@ -1549,8 +1555,13 @@ $("#pluginsBtn").addEventListener("click", () => {
     );
   try {
     state.info = await api("GET", "/info");
-    $("#machine").textContent =
-      `${state.info.hostname} · ${state.info.os} ${state.info.arch} · Molt ${state.info.version}`;
+    $("#machine").replaceChildren(
+      ...[
+        state.info.hostname,
+        `${state.info.os} ${state.info.arch}`,
+        `v${state.info.version}`,
+      ].map((t) => h("span", { class: "tag" }, t)),
+    );
     $("#pluginsBtn").textContent = `${state.info.plugins.length} plugins`;
     home();
   } catch (e) {
