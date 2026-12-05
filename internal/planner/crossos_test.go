@@ -106,11 +106,13 @@ func TestWindowsBundleOnUbuntu(t *testing.T) {
 	}
 
 	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.WindowsTerminal"), pluginapi.StatusSatisfied, pluginapi.ActionManual, "part of Windows")
+
 	if !slices.ContainsFunc(plan.Actions, func(a pluginapi.Action) bool {
 		return a.Status == pluginapi.StatusManual && strings.Contains(a.Description, "1 winget package(s): Contoso.InHouseTool")
 	}) {
 		t.Error("unknown packages must be listed in one manual step")
 	}
+
 	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.VisualStudioCode"), pluginapi.StatusManual, pluginapi.ActionManual, "no package manager on this machine")
 	check("config:scoop:bucket/extras", pluginapi.StatusSatisfied, pluginapi.ActionManual, "not used on Linux")
 	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.VCRedist.2015+.x64"), pluginapi.StatusSatisfied, pluginapi.ActionManual, "part of Windows")

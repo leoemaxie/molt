@@ -58,7 +58,7 @@ func execFolder(t *testing.T, src, manifestBody string) string {
 	}
 
 	dir := filepath.Join(src, "fake-exec")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +67,7 @@ func execFolder(t *testing.T, src, manifestBody string) string {
 		file += ".exe"
 	}
 
-	if err := os.WriteFile(filepath.Join(dir, file), bin, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, file), bin, 0o700); err != nil { //nolint:gosec // the plugin build must be executable
 		t.Fatal(err)
 	}
 
@@ -75,7 +75,7 @@ func execFolder(t *testing.T, src, manifestBody string) string {
 	body = strings.ReplaceAll(body, "{os}", runtime.GOOS)
 	body = strings.ReplaceAll(body, "{arch}", runtime.GOARCH)
 
-	if err := os.WriteFile(filepath.Join(dir, ExecManifestFile), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ExecManifestFile), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -169,7 +169,7 @@ func TestParseExecManifestRejects(t *testing.T) {
 		"file escapes":    "name = \"a\"\nversion = \"1\"\n[[artifact]]\nfile = \"../x\"",
 		"os not listed":   "name = \"a\"\nversion = \"1\"\nplatforms = [\"linux\"]\n[[artifact]]\nos = \"windows\"\nfile = \"x\"",
 		"duplicate build": "name = \"a\"\nversion = \"1\"\n[[artifact]]\nos = \"linux\"\nfile = \"x\"\n[[artifact]]\nos = \"linux\"\nfile = \"y\"",
-		"unknown field":   "name = \"a\"\nversion = \"1\"\ncolour = \"red\"\n[[artifact]]\nfile = \"x\"",
+		"unknown field":   "name = \"a\"\nversion = \"1\"\ncolor = \"red\"\n[[artifact]]\nfile = \"x\"",
 	} {
 		if _, err := ParseExecManifest([]byte(body)); err == nil {
 			t.Errorf("%s: accepted", name)

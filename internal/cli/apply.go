@@ -187,24 +187,26 @@ func (a *app) printApplySummary(res *executor.Result, manual int, dryRun bool) {
 // password once now, while the terminal is free, so later steps run
 // without stopping in the middle of a progress line.
 func (a *app) prepareAdmin(goos string) {
+	note := func(msg string) { _, _ = fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" "+msg) }
+
 	if goos == "windows" {
-		fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" some steps need administrator rights; expect a Windows prompt for each, or rerun from an elevated terminal.")
+		note("some steps need administrator rights; expect a Windows prompt for each, or rerun from an elevated terminal.")
 
 		return
 	}
 
 	if _, err := exec.LookPath("sudo"); err != nil || !a.tty {
-		fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" some steps need administrator rights; they will fail unless you run molt apply as root or with sudo.")
+		note("some steps need administrator rights; they will fail unless you run molt apply as root or with sudo.")
 
 		return
 	}
 
-	fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" some steps install system packages with sudo. Enter your password once:")
+	note("some steps install system packages with sudo. Enter your password once:")
 
 	cmd := exec.Command("sudo", "-v")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, a.stderr, a.stderr
 
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintln(a.stderr, a.style.Yellow("note:")+" sudo did not accept; steps that need it will fail and can be resumed later.")
+		note("sudo did not accept; steps that need it will fail and can be resumed later.")
 	}
 }

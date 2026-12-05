@@ -363,13 +363,13 @@ func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []plugin
 	return out, early
 }
 
-// listNames joins up to max names and says how many more there are.
-func listNames(names []string, max int) string {
-	if len(names) <= max {
+// listNames joins up to limit names and says how many more there are.
+func listNames(names []string, limit int) string {
+	if len(names) <= limit {
 		return strings.Join(names, ", ")
 	}
 
-	return fmt.Sprintf("%s and %d more", strings.Join(names[:max], ", "), len(names)-max)
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:limit], ", "), len(names)-limit)
 }
 
 func manualAll(pluginName string, items []manifest.Item, reason string) []pluginapi.Action {

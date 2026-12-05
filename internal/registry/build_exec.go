@@ -186,7 +186,7 @@ func buildExec(dir, outDir string) (Plugin, bool, error) {
 		rel := path.Join("plugins", m.Name, m.Version, a.File)
 
 		dst := filepath.Join(outDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil { //nolint:gosec // a registry is published as is
 			return Plugin{}, false, err
 		}
 

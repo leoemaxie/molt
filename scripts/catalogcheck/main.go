@@ -21,6 +21,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -41,9 +42,12 @@ const userAgent = "molt-catalogcheck"
 
 type checker func(ctx context.Context, name string) (bool, error)
 
-func main() {
+func main() { os.Exit(run()) }
+
+func run() int {
 	only := flag.String("manager", "", "comma separated managers to check (default: all that can be checked here)")
 	jobs := flag.Int("jobs", 8, "parallel checks")
+
 	flag.Parse()
 
 	checkers := map[string]checker{
@@ -72,7 +76,8 @@ func main() {
 			if _, err := exec.LookPath(bin); err != nil {
 				if *only != "" {
 					fmt.Fprintf(os.Stderr, "%s: %s is not installed here\n", m.Name, bin)
-					os.Exit(2)
+
+					return 2
 				}
 
 				continue
@@ -146,8 +151,10 @@ func main() {
 	}
 
 	if len(missing) > 0 || len(errs) > 0 {
-		os.Exit(1)
+		return 1
 	}
+
+	return 0
 }
 
 // requiredCommand is the program a checker runs, or "" for web checks.
@@ -187,7 +194,7 @@ func get(ctx context.Context, u string, headers map[string]string) (int, []byte,
 		}
 
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		if resp.StatusCode == http.StatusTooManyRequests && attempt < 3 {
 			time.Sleep(time.Duration(attempt+1) * 5 * time.Second)
@@ -278,9 +285,7 @@ func command(name string, args ...string) checker {
 			a[i] = strings.ReplaceAll(a[i], "{}", pkg)
 		}
 
-		cmd := exec.CommandContext(ctx, name, a...)
-		out, err := cmd.CombinedOutput()
-
+		out, err := exec.CommandContext(ctx, name, a...).CombinedOutput()
 		if err == nil {
 			// apt-cache show and zypper info exit 0 with a notice for
 			// names they do not have.
@@ -289,7 +294,8 @@ func command(name string, args ...string) checker {
 			return !strings.Contains(text, "no packages found") && !strings.Contains(text, "not found") && strings.TrimSpace(text) != "", nil
 		}
 
-		if _, isExit := err.(*exec.ExitError); isExit {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
 			return false, nil
 		}
 

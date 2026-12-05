@@ -168,7 +168,7 @@ func TestExecPluginCapturesFilesThroughTheCore(t *testing.T) {
 	}
 
 	env, _, _ := plugintest.Env(t, "linux")
-	plugintest.Write(t, env.Home(), ".tool/tool.conf", "colour = blue\n")
+	plugintest.Write(t, env.Home(), ".tool/tool.conf", "color = blue\n")
 	plugintest.Write(t, env.Home(), ".tool/creds", "export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB\n")
 
 	items, err := p.Collect(ctx, env)

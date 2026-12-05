@@ -35,7 +35,7 @@ func TestEnvFileRoundTrip(t *testing.T) {
 	}
 
 	// A hand edit below the managed lines must survive a rewrite.
-	fh, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	fh, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 	_, _ = fh.WriteString("alias ll='ls -l'\n")
 	_ = fh.Close()
 

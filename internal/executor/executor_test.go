@@ -124,6 +124,7 @@ func TestFallbackWhenExactVersionIsGone(t *testing.T) {
 func TestElevatedActionsRunThroughThePlatform(t *testing.T) {
 	env, pf, rn := plugintest.Env(t, "linux")
 	pf.Sudo = "sudo"
+
 	rn.Set("sudo apt-get install -y jq", "")
 	rn.Paths["apt-get"] = "/usr/bin/apt-get"
 

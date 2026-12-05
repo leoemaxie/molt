@@ -51,8 +51,15 @@ func (f *Fake) RefreshPath() error               { return nil }
 func (f *Fake) ExpandVars(s string) string       { return s }
 func (f *Fake) Executables(name string) []string { return []string{name} }
 func (f *Fake) IsElevated() bool                 { return f.Elevated }
-func (f *Fake) FinishApply() error               { f.Finished++; return nil }
 
+// FinishApply counts calls.
+func (f *Fake) FinishApply() error {
+	f.Finished++
+
+	return nil
+}
+
+// ElevateCommand prefixes Sudo, when set, unless the fake is elevated.
 func (f *Fake) ElevateCommand(cmd []string) []string {
 	if f.Sudo == "" || f.Elevated {
 		return cmd
