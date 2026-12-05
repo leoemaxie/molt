@@ -29,4 +29,4 @@ On the new computer: **Open bundle** (with a folder browser), **Review** (Will b
 
 ## The native window
 
-`gui/native` shows the same pages in a window of their own using [Wails](https://wails.io), through `Server.NativeHandler`, with no network port. It is a separate Go module so Wails never reaches the main build. It is written but has not been compiled yet; see [gui/native/README.md](native/README.md). The local server came first because it needs no extra toolchain, adds no dependency, and can be tested anywhere.
+`gui/native` shows the same pages in a window of their own using [Wails](https://wails.io), through `Server.NativeHandler`, with no network port. It is a separate Go module so Wails never reaches the main build. It is built with Wails v3 and runs on Windows, where releases ship it as `molt-gui`; see [gui/native/README.md](native/README.md). The local server came first because it needs no extra toolchain, adds no dependency, and can be tested anywhere.
