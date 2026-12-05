@@ -1,0 +1,59 @@
+name: Catalog
+
+# Package names drift: projects rename, distributions drop packages. This
+# checks every install name in internal/catalog/packages.toml against the
+# live repositories once a week, and on changes to the catalog.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: ["internal/catalog/**", "scripts/catalogcheck/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Homebrew, Flathub, Snapcraft, Scoop, Arch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go run ./scripts/catalogcheck -manager brew,brew-cask,flatpak,snap,scoop,pacman
+
+  distro:
+    name: ${{ matrix.manager }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - manager: apt
+            image: ubuntu:24.04
+            refresh: apt-get update -qq
+          - manager: dnf
+            image: fedora:latest
+            refresh: dnf makecache -q
+          - manager: zypper
+            image: opensuse/tumbleweed
+            refresh: zypper --quiet --non-interactive refresh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: CGO_ENABLED=0 go build -o catalogcheck ./scripts/catalogcheck
+      - run: docker run --rm -v "$PWD":/w ${{ matrix.image }} sh -c "${{ matrix.refresh }} >/dev/null 2>&1; /w/catalogcheck -manager ${{ matrix.manager }}"
+
+  winget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go run ./scripts/catalogcheck -manager winget

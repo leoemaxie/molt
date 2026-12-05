@@ -1,0 +1,35 @@
+# Compatibility promise
+
+From 1.0, Molt keeps these stable. Tests fail when any of them changes, so a break cannot slip in unnoticed.
+
+| Contract | Version | Guarded by |
+| --- | --- | --- |
+| Manifest (`molt.toml`) | schema 1 | `pkg/manifest/testdata/schema.v1.json`, and a test that every Go field is in the JSON Schema |
+| Plugin protocol and Go SDK | API 1 | `pkg/pluginapi/testdata/protocol.v1.json` |
+| JSON output of every command | `molt.<command>.v1` | Each schema is listed in [AGENTS.md](../AGENTS.md), checked by `internal/cli/contract_test.go` |
+| Exit codes | 0 to 4 | [AGENTS.md](../AGENTS.md) |
+| Registry index | `molt.registry.v1` | `internal/registry` tests |
+| Declarative plugin format | API 1 | conformance fixtures in `plugins/fixtures` |
+
+## What may change within a version
+
+- **New optional fields.** A reader that does not know a field ignores it (JSON) or a plugin never sees it (TOML plugins are parsed by Molt). Add the field, rerun the frozen test with `-update`, and say so in the changelog.
+- **New values that old readers handle safely.** For example a new item kind is not allowed in schema 1, because old Molt rejects unknown kinds; a new `attrs` key is allowed, because attributes are free form.
+- **New commands, flags and schemas.**
+- **Catalog and plugin data.** The package catalog and bundled plugins are data and change in any release.
+
+## What needs a new version
+
+Removing or renaming a field, changing its type or meaning, or making an optional field required. Then:
+
+- Manifest: schema 2. `manifest.Parse` keeps reading schema 1 and migrates it; a frozen copy for schema 2 sits beside the one for schema 1.
+- Plugin API: API 2. The core keeps speaking API 1 to plugins that declare it for at least one major version.
+- JSON output: `molt.<command>.v2`, emitted only when asked for, until the next major version.
+
+## Since the freeze
+
+Moves between operating systems (Molt 3) were added without breaking any contract above. Everything they need rides in fields that already existed:
+
+- `attrs.os` marks an item that only makes sense on one system.
+- `attrs.base` and `attrs.rel` place a captured file relative to a system folder.
+- The plugin protocol gained the optional `captures` and `shares` fields and the `shares` method.

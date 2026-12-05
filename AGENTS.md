@@ -44,7 +44,7 @@ On failure:
 { "schema": "molt.error.v1", "ok": false, "error": { "code": "usage", "message": "..." } }
 ```
 
-Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
+Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
 
 ### Exit codes
 

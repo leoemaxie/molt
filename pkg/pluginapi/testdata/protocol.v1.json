@@ -1,0 +1,170 @@
+{
+  "action_types": [
+    "exec",
+    "copy",
+    "env",
+    "path",
+    "manual"
+  ],
+  "api": 1,
+  "methods": [
+    "describe",
+    "detect",
+    "collect",
+    "plan",
+    "doctor",
+    "shares"
+  ],
+  "request": {
+    "api": 1,
+    "method": "plan",
+    "platform": {
+      "os": "linux",
+      "arch": "arm64",
+      "home": "/home/u"
+    },
+    "items": [
+      {
+        "id": "config:p:x",
+        "kind": "config",
+        "name": "x",
+        "version": "1",
+        "source": "s",
+        "plugin": "p",
+        "include": true,
+        "last_used": "2026-01-02T03:04:05Z",
+        "note": "n",
+        "attrs": {
+          "k": "v"
+        },
+        "artifact": {
+          "path": "files/p/x",
+          "url": "https://example.com/x",
+          "sha256": "ab",
+          "size": 1
+        }
+      }
+    ],
+    "manifest": {
+      "schema": 1,
+      "machine": {
+        "os": "linux",
+        "arch": "",
+        "hostname": "",
+        "scanned_at": "0001-01-01T00:00:00Z",
+        "molt_version": ""
+      },
+      "items": null
+    }
+  },
+  "response": {
+    "api": 1,
+    "info": {
+      "name": "p",
+      "version": "1",
+      "api": 1,
+      "description": "d",
+      "homepage": "https://example.com",
+      "platforms": [
+        "linux"
+      ],
+      "capabilities": [
+        "detect",
+        "collect",
+        "plan",
+        "doctor",
+        "share"
+      ],
+      "priority": 50
+    },
+    "detected": true,
+    "items": [
+      {
+        "id": "config:p:x",
+        "kind": "config",
+        "name": "x",
+        "version": "1",
+        "source": "s",
+        "plugin": "p",
+        "include": true,
+        "last_used": "2026-01-02T03:04:05Z",
+        "note": "n",
+        "attrs": {
+          "k": "v"
+        },
+        "artifact": {
+          "path": "files/p/x",
+          "url": "https://example.com/x",
+          "sha256": "ab",
+          "size": 1
+        }
+      }
+    ],
+    "captures": [
+      {
+        "item_id": "config:p:x",
+        "path": "~/x",
+        "name": "x"
+      }
+    ],
+    "actions": [
+      {
+        "id": "a",
+        "plugin": "p",
+        "item_id": "config:p:x",
+        "type": "exec",
+        "status": "pending",
+        "description": "d",
+        "reason": "r",
+        "command": [
+          "c"
+        ],
+        "fallback": [
+          "f"
+        ],
+        "source": "files/p/x",
+        "target": "~/x",
+        "name": "N",
+        "value": "V",
+        "expand": true,
+        "requires": [
+          "r"
+        ],
+        "provides": [
+          "p"
+        ],
+        "elevated": true
+      }
+    ],
+    "findings": [
+      {
+        "rule": "r",
+        "severity": "warning",
+        "title": "t",
+        "detail": "d",
+        "fix": "f",
+        "plugin": "p",
+        "item_id": "i",
+        "location": "l"
+      }
+    ],
+    "shares": [
+      {
+        "name": "cache",
+        "description": "d",
+        "path": "~/.cache/p"
+      }
+    ],
+    "error": "e"
+  },
+  "severities": [
+    "info",
+    "warning",
+    "error"
+  ],
+  "statuses": [
+    "pending",
+    "satisfied",
+    "manual"
+  ]
+}
