@@ -44,7 +44,7 @@ func TestServeAndPullBetweenProcesses(t *testing.T) {
 
 	// The old computer: an npm cache and a bundle that offers it.
 	cache := map[string]string{
-		".npm/_cacache/index-v5/aa/entry": "index entry",
+		".npm/_cacache/index-v5/aa/entry":         "index entry",
 		".npm/_cacache/content-v2/sha512/ab/blob": strings.Repeat("package bytes ", 50000),
 	}
 	for rel, body := range cache {
