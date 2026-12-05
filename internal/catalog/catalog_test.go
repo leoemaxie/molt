@@ -105,6 +105,16 @@ func TestLookupChooseAndCommands(t *testing.T) {
 	if p, ok := c.ForCommand("rg"); !ok || p.ID != "ripgrep" {
 		t.Errorf("ForCommand(rg) = %+v", p)
 	}
+
+	for _, name := range []string{"Microsoft.VCRedist.2015+.x64", "microsoft.windowsappruntime.1.8", "Microsoft.AppInstaller"} {
+		if os, ok := c.OnlyOn("winget", name); !ok || os != "windows" {
+			t.Errorf("OnlyOn(winget, %s) = %q %v", name, os, ok)
+		}
+	}
+
+	if _, ok := c.OnlyOn("winget", "Microsoft.AppInstallerX"); ok {
+		t.Error("an exact name must not match a longer one")
+	}
 }
 
 func TestParseRejects(t *testing.T) {

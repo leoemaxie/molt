@@ -75,6 +75,27 @@ windows = ["winget", "scoop"]
 darwin = ["brew", "brew-cask"]
 linux = ["apt", "dnf", "pacman", "zypper", "brew", "flatpak", "snap"]
 
+# Packages that belong to one operating system: runtimes, drivers and
+# system components a move elsewhere skips instead of asking the person to
+# find an equivalent. Names may end in * to match a family.
+[[only]]
+os = "windows"
+winget = [
+  "Microsoft.VCRedist.*", "Microsoft.VCLibs.*", "Microsoft.UI.Xaml.*", "Microsoft.WindowsAppRuntime.*",
+  "Microsoft.DotNet.DesktopRuntime.*", "Microsoft.DotNet.HostingBundle.*", "Microsoft.DotNet.Native.*",
+  "Microsoft.CLRTypesSQLServer.*", "Microsoft.AppInstaller", "Microsoft.WindowsTerminal*",
+  "Microsoft.WindowsInstallationAssistant", "Microsoft.WindowsPCHealthCheck", "Microsoft.PowerToys",
+  "Microsoft.WSL", "Microsoft.VisualStudio.*", "Microsoft.OneDrive", "Microsoft.Teams.Free",
+  "Microsoft.DevHome", "Microsoft.Sysinternals*", "Microsoft.PowerShell.Preview", "Microsoft.DirectX",
+  "Canonical.Ubuntu*", "Intel.*", "Nvidia.*", "AMD.*", "Dell.*", "Lenovo.*", "HP.*", "Realtek.*",
+  "CPUID.*", "Notepad++.Notepad++", "WinSCP.WinSCP", "ShareX.ShareX", "voidtools.Everything",
+  "WinMerge.WinMerge", "Wibu-Systems.*", "Autodesk.AutodeskAccess",
+]
+
+[[only]]
+os = "darwin"
+brew-cask = ["iterm2", "rectangle", "raycast", "alfred", "karabiner-elements", "stats", "hiddenbar", "macfuse", "xquartz"]
+
 # Version control and shells
 
 [[package]]
@@ -148,7 +169,7 @@ name = "PowerShell"
 commands = ["pwsh"]
 winget = "Microsoft.PowerShell"
 scoop = "pwsh"
-brew-cask = "powershell"
+brew = "powershell"
 snap = "powershell"
 
 [[package]]
@@ -244,6 +265,7 @@ winget = "JernejSimoncic.Wget"
 scoop = "wget"
 brew = "wget"
 distro = "wget"
+dnf = ["wget2-wget", "wget"]
 
 [[package]]
 id = "jq"
@@ -357,7 +379,6 @@ pacman = "7zip"
 id = "httpie"
 name = "HTTPie"
 commands = ["http"]
-scoop = "httpie"
 brew = "httpie"
 distro = "httpie"
 
@@ -386,7 +407,8 @@ commands = ["tokei"]
 winget = "XAMPPRocky.Tokei"
 scoop = "tokei"
 brew = "tokei"
-distro = "tokei"
+dnf = "tokei"
+pacman = "tokei"
 
 [[package]]
 id = "dust"
@@ -426,6 +448,8 @@ winget = "JohnMacFarlane.Pandoc"
 scoop = "pandoc"
 brew = "pandoc"
 distro = "pandoc"
+pacman = "pandoc-cli"
+zypper = "pandoc-cli"
 
 [[package]]
 id = "graphviz"
@@ -485,7 +509,7 @@ distro = "age"
 id = "sops"
 name = "SOPS"
 commands = ["sops"]
-winget = "Mozilla.SOPS"
+winget = ["SecretsOPerationS.SOPS", "Mozilla.SOPS"]
 scoop = "sops"
 brew = "sops"
 pacman = "sops"
@@ -603,13 +627,13 @@ pacman = "golangci-lint"
 id = "python"
 name = "Python 3"
 commands = ["python3"]
-winget = ["Python.Python.3.13", "Python.Python.3.12", "Python.Python.3.11", "Python.Python.3.14"]
+winget = ["Python.Python.3.13", "Python.Python.3.12", "Python.Python.3.11", "Python.Python.3.14", "Python.PythonInstallManager"]
 scoop = "python"
-brew = "python"
+brew = ["python@3.13", "python@3.14", "python@3.12"]
 apt = "python3"
 dnf = "python3"
 pacman = "python"
-zypper = "python3"
+zypper = ["python313", "python314", "python3"]
 
 [[package]]
 id = "node"
@@ -621,7 +645,7 @@ brew = "node"
 apt = "nodejs"
 dnf = "nodejs"
 pacman = "nodejs"
-zypper = "nodejs"
+zypper = "nodejs-default"
 
 [[package]]
 id = "go"
@@ -699,6 +723,15 @@ brew = "kotlin"
 pacman = "kotlin"
 
 [[package]]
+id = "dotnet-runtime"
+name = ".NET runtime"
+winget = ["Microsoft.DotNet.Runtime.8", "Microsoft.DotNet.Runtime.9", "Microsoft.DotNet.Runtime.10", "Microsoft.DotNet.Runtime.6", "Microsoft.DotNet.AspNetCore.8", "Microsoft.DotNet.AspNetCore.9", "Microsoft.DotNet.AspNetCore.6"]
+brew-cask = "dotnet-runtime"
+apt = "dotnet-runtime-8.0"
+dnf = "dotnet-runtime-8.0"
+pacman = "dotnet-runtime"
+
+[[package]]
 id = "dotnet-sdk"
 name = ".NET SDK"
 commands = ["dotnet"]
@@ -716,6 +749,7 @@ commands = ["php"]
 scoop = "php"
 brew = "php"
 distro = "php"
+zypper = "php8"
 
 [[package]]
 id = "composer"
@@ -724,6 +758,7 @@ commands = ["composer"]
 scoop = "composer"
 brew = "composer"
 distro = "composer"
+zypper = "php-composer2"
 
 [[package]]
 id = "ruby"
@@ -954,7 +989,6 @@ name = "Azure CLI"
 commands = ["az"]
 winget = "Microsoft.AzureCLI"
 scoop = "azure-cli"
-brew = "azure-cli"
 pacman = "azure-cli"
 
 [[package]]
@@ -1030,7 +1064,7 @@ pacman = "ollama"
 id = "tailscale"
 name = "Tailscale"
 commands = ["tailscale"]
-winget = "tailscale.tailscale"
+winget = "Tailscale.Tailscale"
 brew = "tailscale"
 pacman = "tailscale"
 
@@ -1067,7 +1101,7 @@ winget = "Oracle.MySQL"
 scoop = "mysql"
 brew = "mysql"
 apt = "mysql-server"
-dnf = "community-mysql-server"
+dnf = ["mysql8.4-server", "community-mysql-server"]
 
 [[package]]
 id = "redis"
@@ -1075,8 +1109,8 @@ name = "Redis"
 commands = ["redis-server"]
 brew = "redis"
 apt = "redis-server"
-dnf = "redis"
-pacman = "redis"
+dnf = ["valkey-compat-redis", "redis"]
+pacman = "valkey"
 
 [[package]]
 id = "mongosh"
@@ -1089,7 +1123,7 @@ brew = "mongosh"
 [[package]]
 id = "dbeaver"
 name = "DBeaver Community"
-winget = "dbeaver.dbeaver"
+winget = ["DBeaver.DBeaver.Community", "dbeaver.dbeaver"]
 brew-cask = "dbeaver-community"
 flatpak = "io.dbeaver.DBeaverCommunity"
 snap = "dbeaver-ce"
@@ -1120,7 +1154,6 @@ snap = "codium"
 id = "cursor"
 name = "Cursor"
 winget = "Anysphere.Cursor"
-brew-cask = "cursor"
 
 [[package]]
 id = "zed"
@@ -1187,6 +1220,7 @@ winget = "zyedidia.micro"
 scoop = "micro"
 brew = "micro"
 distro = "micro"
+zypper = "micro-editor"
 
 [[package]]
 id = "nano"
@@ -1209,6 +1243,35 @@ winget = "JetBrains.IntelliJIDEA.Community"
 brew-cask = "intellij-idea-ce"
 flatpak = "com.jetbrains.IntelliJ-IDEA-Community"
 snap = "intellij-idea-community"
+
+[[package]]
+id = "intellij-idea-ultimate"
+name = "IntelliJ IDEA Ultimate"
+winget = "JetBrains.IntelliJIDEA.Ultimate"
+brew-cask = "intellij-idea"
+flatpak = "com.jetbrains.IntelliJ-IDEA-Ultimate"
+snap = "intellij-idea-ultimate"
+
+[[package]]
+id = "rustrover"
+name = "RustRover"
+winget = "JetBrains.RustRover"
+brew-cask = "rustrover"
+snap = "rustrover"
+
+[[package]]
+id = "goland"
+name = "GoLand"
+winget = "JetBrains.GoLand"
+brew-cask = "goland"
+snap = "goland"
+
+[[package]]
+id = "webstorm"
+name = "WebStorm"
+winget = "JetBrains.WebStorm"
+brew-cask = "webstorm"
+snap = "webstorm"
 
 [[package]]
 id = "pycharm-community"
@@ -1278,6 +1341,7 @@ name = "Wireshark"
 winget = "WiresharkFoundation.Wireshark"
 brew-cask = "wireshark-app"
 distro = "wireshark"
+pacman = "wireshark-qt"
 
 # Browsers and everyday applications
 
@@ -1291,6 +1355,25 @@ dnf = "firefox"
 pacman = "firefox"
 flatpak = "org.mozilla.firefox"
 snap = "firefox"
+
+[[package]]
+id = "edge"
+name = "Microsoft Edge"
+winget = "Microsoft.Edge"
+brew-cask = "microsoft-edge"
+flatpak = "com.microsoft.Edge"
+
+[[package]]
+id = "claude"
+name = "Claude"
+winget = "Anthropic.Claude"
+brew-cask = "claude"
+
+[[package]]
+id = "chatgpt"
+name = "ChatGPT"
+winget = "OpenAI.ChatGPT"
+brew-cask = "chatgpt"
 
 [[package]]
 id = "chrome"

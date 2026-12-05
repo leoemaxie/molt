@@ -53,11 +53,19 @@ func (p Package) In(manager string) (string, bool) {
 	return ids[0], true
 }
 
+// Only lists packages that belong to one operating system, such as Windows
+// runtimes or drivers. Names ending in "*" match a family.
+type Only struct {
+	OS    string
+	Names map[string][]string // manager -> names or patterns
+}
+
 // Catalog is a parsed package catalog.
 type Catalog struct {
 	Managers []Manager
 	Prefer   map[string][]string // GOOS to manager names, most preferred first
 	Packages []Package
+	Only     []Only
 
 	byName    map[string]map[string]int // manager, lowercased name -> package index
 	byCommand map[string]int
@@ -102,6 +110,7 @@ func Parse(raw []byte) (*Catalog, error) {
 		Manager []Manager           `toml:"manager"`
 		Prefer  map[string][]string `toml:"prefer"`
 		Package []map[string]any    `toml:"package"`
+		Only    []map[string]any    `toml:"only"`
 	}
 
 	if err := toml.Unmarshal(raw, &doc); err != nil {
@@ -181,11 +190,64 @@ func Parse(raw []byte) (*Catalog, error) {
 		c.Packages = append(c.Packages, p)
 	}
 
+	for i, raw := range doc.Only {
+		o := Only{Names: map[string][]string{}}
+		o.OS, _ = raw["os"].(string)
+
+		if o.OS == "" {
+			errs = append(errs, fmt.Errorf("only[%d]: os is empty", i))
+		}
+
+		for key, v := range raw {
+			if key == "os" {
+				continue
+			}
+
+			if _, ok := c.Manager(key); !ok {
+				errs = append(errs, fmt.Errorf("only[%d]: unknown manager %q", i, key))
+
+				continue
+			}
+
+			names, err := stringList(v)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("only[%d].%s: %w", i, key, err))
+			}
+
+			o.Names[key] = names
+		}
+
+		c.Only = append(c.Only, o)
+	}
+
 	if err := errors.Join(errs...); err != nil {
 		return nil, fmt.Errorf("catalog: %w", err)
 	}
 
 	return c, nil
+}
+
+// OnlyOn returns the operating system a package belongs to when the catalog
+// lists it as one that does not travel, such as a Windows runtime.
+func (c *Catalog) OnlyOn(manager, name string) (string, bool) {
+	for _, o := range c.Only {
+		for _, pat := range o.Names[manager] {
+			if matchName(pat, name) {
+				return o.OS, true
+			}
+		}
+	}
+
+	return "", false
+}
+
+// matchName compares without regard to case; a trailing "*" matches any rest.
+func matchName(pattern, name string) bool {
+	if prefix, ok := strings.CutSuffix(pattern, "*"); ok {
+		return len(name) >= len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
+	}
+
+	return strings.EqualFold(pattern, name)
 }
 
 func (c *Catalog) parsePackage(raw map[string]any) (Package, error) {

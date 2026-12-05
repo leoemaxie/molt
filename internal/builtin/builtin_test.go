@@ -419,3 +419,11 @@ func TestGitOSSpecific(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableEnvValueRefusesWindowsOnlyPlaces(t *testing.T) {
+	for _, v := range []string{`%IntelliJ IDEA%`, `%USERPROFILE%\AppData\Local\Python\bin`, `%USERPROFILE%\bin\tool.exe`} {
+		if got, ok := portableEnvValue(v, "linux"); ok {
+			t.Errorf("%q must not travel to Linux, got %q", v, got)
+		}
+	}
+}

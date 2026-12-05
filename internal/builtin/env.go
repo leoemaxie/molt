@@ -42,6 +42,10 @@ func (Env) Detect(context.Context, *plugin.Env) (bool, error) { return true, nil
 // Variables that belong to the machine, not the developer.
 var skipVars = []string{"TEMP", "TMP", "ONEDRIVE", "ONEDRIVECONSUMER", "ONEDRIVECOMMERCIAL"}
 
+// windowsOnlyVars name Windows tools' own bookkeeping; they travel between
+// Windows machines but mean nothing elsewhere.
+var windowsOnlyVars = []string{"CHOCOLATEYINSTALL", "CHOCOLATEYLASTPATHUPDATE", "CHOCOLATEYTOOLSLOCATION", "PSMODULEPATH", "POWERSHELL_DISTRIBUTION_CHANNEL"}
+
 // Collect implements plugin.Collector. Variables that look like credentials
 // become secret items without their values.
 func (Env) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) {
@@ -78,6 +82,10 @@ func (Env) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) 
 		attrs := map[string]string{"value": value}
 		if expand {
 			attrs["expand"] = "true"
+		}
+
+		if slices.Contains(windowsOnlyVars, strings.ToUpper(v.Name)) {
+			attrs["os"] = "windows"
 		}
 
 		items = append(items, manifest.Item{
@@ -156,6 +164,10 @@ func (Env) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]pl
 			out = append(out, a)
 		default:
 			value, ok := portableEnvValue(it.Attrs["value"], goos)
+			if goos != "windows" && slices.Contains(windowsOnlyVars, strings.ToUpper(it.Name)) {
+				ok = false // bundles scanned before the os mark existed
+			}
+
 			if !ok {
 				out = append(out, otherOSAction(it, "value "+it.Attrs["value"]))
 
@@ -183,8 +195,11 @@ func hasPath(goos string, entries []platform.PathEntry, dir string) bool {
 }
 
 var (
-	windowsDrive  = regexp.MustCompile(`(?i)(^|[;=\s"])[a-z]:[\\/]`)
-	windowsVar    = regexp.MustCompile(`%[A-Za-z_][A-Za-z0-9_()]*%`)
+	windowsDrive = regexp.MustCompile(`(?i)(^|[;=\s"])[a-z]:[\\/]`)
+	windowsVar   = regexp.MustCompile(`%[^%;\\/]+%`)
+	// windowsPlaces are parts of a path that exist only on Windows, even
+	// under the home folder.
+	windowsPlaces = regexp.MustCompile(`(?i)(^|[\\/])(AppData|Documents[\\/]WindowsPowerShell)([\\/]|$)|\.(exe|cmd|bat|ps1|dll)$`)
 	posixVar      = regexp.MustCompile(`\$(\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)`)
 	posixAbsolute = regexp.MustCompile(`(^|[:=\s"])/[A-Za-z]`)
 )
@@ -206,7 +221,7 @@ func portableEnvValue(v, goos string) (string, bool) {
 		return strings.ReplaceAll(out, "/", `\`), true
 	case goos != "windows" && fromWindows:
 		out := strings.ReplaceAll(v, homeVar, "$HOME")
-		if windowsVar.MatchString(out) || windowsDrive.MatchString(out) {
+		if windowsVar.MatchString(out) || windowsDrive.MatchString(out) || windowsPlaces.MatchString(out) {
 			return v, false
 		}
 

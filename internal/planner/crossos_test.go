@@ -37,6 +37,7 @@ func windowsBundle(t *testing.T, env *plugin.Env) *manifest.Manifest {
 		item("winget", "Microsoft.WindowsTerminal"),
 		item("winget", "Microsoft.VisualStudioCode"),
 		item("winget", "Contoso.InHouseTool"),
+		item("winget", "Microsoft.VCRedist.2015+.x64"),
 		{ID: "config:scoop:bucket/extras", Kind: manifest.KindConfig, Name: "bucket extras", Plugin: "scoop", Include: true, Attrs: map[string]string{"bucket": "extras"}},
 		{ID: "env:env:GOPATH", Kind: manifest.KindEnv, Name: "GOPATH", Plugin: "env", Include: true, Attrs: map[string]string{"value": `%USERPROFILE%\go`, "expand": "true"}},
 		{ID: "env:env:TOOLS", Kind: manifest.KindEnv, Name: "TOOLS", Plugin: "env", Include: true, Attrs: map[string]string{"value": `C:\Tools`}},
@@ -104,10 +105,15 @@ func TestWindowsBundleOnUbuntu(t *testing.T) {
 		t.Errorf("ripgrep command = %v elevated=%v", rg.Command, rg.Elevated)
 	}
 
-	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.WindowsTerminal"), pluginapi.StatusManual, pluginapi.ActionManual, "no Linux equivalent")
-	check(manifest.ItemID(manifest.KindPackage, "winget", "Contoso.InHouseTool"), pluginapi.StatusManual, pluginapi.ActionManual, "Find and install")
+	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.WindowsTerminal"), pluginapi.StatusSatisfied, pluginapi.ActionManual, "part of Windows")
+	if !slices.ContainsFunc(plan.Actions, func(a pluginapi.Action) bool {
+		return a.Status == pluginapi.StatusManual && strings.Contains(a.Description, "1 winget package(s): Contoso.InHouseTool")
+	}) {
+		t.Error("unknown packages must be listed in one manual step")
+	}
 	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.VisualStudioCode"), pluginapi.StatusManual, pluginapi.ActionManual, "no package manager on this machine")
 	check("config:scoop:bucket/extras", pluginapi.StatusSatisfied, pluginapi.ActionManual, "not used on Linux")
+	check(manifest.ItemID(manifest.KindPackage, "winget", "Microsoft.VCRedist.2015+.x64"), pluginapi.StatusSatisfied, pluginapi.ActionManual, "part of Windows")
 	check("env:env:GOPATH", pluginapi.StatusPending, pluginapi.ActionEnv, "$HOME/go")
 	check("env:env:TOOLS", pluginapi.StatusManual, pluginapi.ActionManual, `C:\Tools`)
 	check(`env:env:PATH=%userprofile%\bin`, pluginapi.StatusPending, pluginapi.ActionPath, "$HOME/bin")

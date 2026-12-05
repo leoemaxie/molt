@@ -235,10 +235,22 @@ func (t *translator) detected(name string) bool {
 }
 
 // installable reports whether a missing manager can be set up by the
-// platform, for example Homebrew through a reminder on macOS.
+// platform, for example Homebrew through a reminder on macOS. Only the
+// system's main manager counts (its first preference, and managers that
+// run the same program, as brew-cask runs brew): Molt suggests installing
+// Homebrew on a Mac, not on Linux where the distribution has its own.
 func (t *translator) installable(name string) bool {
 	m, ok := t.cat.Manager(name)
 	if !ok || !t.runs(name) {
+		return false
+	}
+
+	prefer := t.cat.Preferred(t.goos)
+	if len(prefer) == 0 {
+		return false
+	}
+
+	if first, _ := t.cat.Manager(prefer[0]); first.Command != m.Command {
 		return false
 	}
 
@@ -266,6 +278,11 @@ func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []plugin
 		seen[it.ID] = true
 	}
 
+	// Packages the catalog does not know are grouped per manager into one
+	// step, so a distribution's hundreds of base packages do not become
+	// hundreds of steps.
+	unknown := map[string][]string{}
+
 	for _, it := range items {
 		if !t.cat.IsManager(it.Plugin) || t.detected(it.Plugin) || (t.runs(it.Plugin) && t.installable(it.Plugin)) {
 			out = append(out, it)
@@ -287,12 +304,18 @@ func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []plugin
 		from := it.Plugin + " " + it.Name
 
 		p, ok := t.cat.Lookup(it.Plugin, it.Name)
-		if !ok {
+		if only, isOnly := t.cat.OnlyOn(it.Plugin, it.Name); !ok && isOnly {
 			early = append(early, pluginapi.Action{
-				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
-				Description: fmt.Sprintf("Find and install %s yourself", it.Name),
-				Reason:      fmt.Sprintf("the package catalog has no %s equivalent for %s", osName(t.goos), from),
+				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusSatisfied,
+				Description: fmt.Sprintf("Skip %s", it.Name),
+				Reason:      fmt.Sprintf("it is part of %s and not needed on %s", osName(only), osName(t.goos)),
 			})
+
+			continue
+		}
+
+		if !ok {
+			unknown[it.Plugin] = append(unknown[it.Plugin], it.Name)
 
 			continue
 		}
@@ -321,7 +344,32 @@ func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []plugin
 		})
 	}
 
+	managers := make([]string, 0, len(unknown))
+	for m := range unknown {
+		managers = append(managers, m)
+	}
+
+	slices.Sort(managers)
+
+	for _, m := range managers {
+		names := unknown[m]
+		early = append(early, pluginapi.Action{
+			Plugin: m, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,
+			Description: fmt.Sprintf("Find and install yourself what you still need of %d %s package(s): %s", len(names), m, listNames(names, 30)),
+			Reason:      fmt.Sprintf("the package catalog has no %s equivalent for them", osName(t.goos)),
+		})
+	}
+
 	return out, early
+}
+
+// listNames joins up to max names and says how many more there are.
+func listNames(names []string, max int) string {
+	if len(names) <= max {
+		return strings.Join(names, ", ")
+	}
+
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:max], ", "), len(names)-max)
 }
 
 func manualAll(pluginName string, items []manifest.Item, reason string) []pluginapi.Action {
