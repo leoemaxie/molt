@@ -45,8 +45,8 @@ func fullProtocol() map[string]any {
 	m := manifest.New(manifest.Machine{OS: "linux"})
 
 	return map[string]any{
-		"api":     APIVersion,
-		"methods": []string{MethodDescribe, MethodDetect, MethodCollect, MethodPlan, MethodDoctor, MethodShares},
+		"api":          APIVersion,
+		"methods":      []string{MethodDescribe, MethodDetect, MethodCollect, MethodPlan, MethodDoctor, MethodShares},
 		"action_types": []ActionType{ActionExec, ActionCopy, ActionEnv, ActionPath, ActionManual},
 		"statuses":     []ActionStatus{StatusPending, StatusSatisfied, StatusManual},
 		"severities":   []Severity{SeverityInfo, SeverityWarning, SeverityError},
