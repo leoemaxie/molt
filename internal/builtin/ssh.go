@@ -109,7 +109,7 @@ func (SSH) Plan(_ context.Context, env *plugin.Env, items []manifest.Item) ([]pl
 }
 
 // Doctor implements plugin.Checker: private keys without a passphrase.
-func (SSH) Doctor(_ context.Context, env *plugin.Env, m *manifest.Manifest) ([]pluginapi.Finding, error) {
+func (SSH) Doctor(_ context.Context, _ *plugin.Env, m *manifest.Manifest) ([]pluginapi.Finding, error) {
 	var out []pluginapi.Finding
 
 	for _, it := range m.Items {
@@ -150,7 +150,9 @@ func inspectPrivateKey(path string) (encrypted, isKey bool) {
 		return false, true
 	}
 
-	data := append(head[:n], rest...)
+	data := make([]byte, 0, n+len(rest))
+	data = append(data, head[:n]...)
+	data = append(data, rest...)
 
 	text := string(data)
 	switch {

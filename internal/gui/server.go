@@ -321,11 +321,11 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 		}
 
 		full := filepath.Join(p, e.Name())
-		_, statErr := os.Stat(filepath.Join(full, manifest.FileName))
+		_, statErr := os.Stat(filepath.Join(full, manifest.FileName)) //nolint:gosec // G703: a folder the person picked in the GUI
 		out = append(out, dirEntry{Name: e.Name(), Path: full, Bundle: statErr == nil})
 	}
 
-	_, statErr := os.Stat(filepath.Join(p, manifest.FileName))
+	_, statErr := os.Stat(filepath.Join(p, manifest.FileName)) //nolint:gosec // G703: a folder the person picked in the GUI
 
 	parent := filepath.Dir(p)
 	if parent == p {
@@ -677,7 +677,7 @@ func Serve(ctx context.Context, cfg Config, port int, ready func(addr string)) e
 	go func() {
 		<-ctx.Done()
 
-		sh, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		sh, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 
 		_ = hs.Shutdown(sh)

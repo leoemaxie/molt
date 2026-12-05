@@ -166,8 +166,8 @@ func (ShadowRule) Check(_ context.Context, in *Input) []pluginapi.Finding {
 					continue
 				}
 
-				if real, err := filepath.EvalSymlinks(p); err == nil {
-					p = real
+				if resolved, err := filepath.EvalSymlinks(p); err == nil {
+					p = resolved
 				}
 
 				if !slices.Contains(hits, p) {

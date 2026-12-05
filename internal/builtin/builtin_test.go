@@ -48,7 +48,7 @@ func TestWingetCollectAndPlan(t *testing.T) {
 	rn.Paths["winget"] = "winget.exe"
 	rn.Handler = func(name string, args []string) (runner.Result, error, bool) {
 		if name == "winget" && args[0] == "export" {
-			return runner.Result{}, os.WriteFile(args[2], []byte(export), 0o644), true
+			return runner.Result{}, os.WriteFile(args[2], []byte(export), 0o600), true
 		}
 
 		return runner.Result{}, nil, false
@@ -160,7 +160,7 @@ func opensshKey(cipher string) string {
 	var b []byte
 
 	b = append(b, "openssh-key-v1\x00"...)
-	b = binary.BigEndian.AppendUint32(b, uint32(len(cipher)))
+	b = binary.BigEndian.AppendUint32(b, uint32(len(cipher))) //nolint:gosec // G115: test fixture, short slice
 	b = append(b, cipher...)
 	b = append(b, make([]byte, 32)...)
 

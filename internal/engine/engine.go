@@ -180,8 +180,6 @@ func (e *Engine) Scan(ctx context.Context, opts ScanOptions) (*ScanResult, error
 			var shares []pluginapi.ShareSpec
 			if sh, ok := plugin.As[plugin.Sharer](en.Plugin, pluginapi.CapShare); ok && ctx.Err() == nil {
 				if shares, err = sh.Shares(pctx, e.Env); err != nil {
-					shares = nil
-
 					results <- outcome{entry: en, items: items, err: fmt.Errorf("shares: %w", err)}
 
 					return

@@ -122,7 +122,23 @@ func run() int {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			ok, err := checkers[j.manager](ctx, j.name)
+			// Repositories and package manager commands time out or fail
+			// under load. Ask again before reporting a name as missing.
+			var (
+				ok  bool
+				err error
+			)
+
+			for attempt := 0; attempt < 3; attempt++ {
+				if attempt > 0 {
+					time.Sleep(time.Duration(attempt) * 3 * time.Second)
+				}
+
+				ok, err = checkers[j.manager](ctx, j.name)
+				if ok && err == nil {
+					break
+				}
+			}
 
 			mu.Lock()
 			defer mu.Unlock()

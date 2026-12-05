@@ -13,7 +13,7 @@ import (
 )
 
 func TestScanFinds(t *testing.T) {
-	cases := map[string]string{
+	cases := map[string]string{ //nolint:gosec // G101: fake credentials that exercise the scanner
 		"private key": "-----BEGIN OPENSSH PRIVATE KEY-----",
 		"GitHub":      "export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB",
 		"AWS":         "aws_access_key_id = AKIAIOSFODNN7EXAMPLF",

@@ -230,7 +230,7 @@ func gitRemoteAndBranch(dir string) (remote, branch string) {
 		}
 	}
 
-	if f, err := os.Open(filepath.Join(gitDir, "config")); err == nil {
+	if f, err := os.Open(filepath.Join(gitDir, "config")); err == nil { //nolint:gosec // G703: gitDir is a repository the user chose to scan
 		sc := bufio.NewScanner(f)
 		inRemote, isOrigin, first := false, false, ""
 
@@ -262,10 +262,10 @@ func gitRemoteAndBranch(dir string) (remote, branch string) {
 			remote = first // no origin: use the first remote
 		}
 
-		f.Close()
+		_ = f.Close()
 	}
 
-	if data, err := os.ReadFile(filepath.Join(gitDir, "HEAD")); err == nil {
+	if data, err := os.ReadFile(filepath.Join(gitDir, "HEAD")); err == nil { //nolint:gosec // G703: gitDir is a repository the user chose to scan
 		branch, _ = strings.CutPrefix(strings.TrimSpace(string(data)), "ref: refs/heads/")
 		if len(branch) == 40 && !strings.ContainsAny(branch, "/ ") {
 			branch = "" // detached HEAD

@@ -26,8 +26,8 @@ func TestShareAndPull(t *testing.T) {
 	oldHome := t.TempDir()
 	t.Setenv("HOME", oldHome)
 	cache := filepath.Join(oldHome, ".npm")
-	os.MkdirAll(cache, 0o755)
-	os.WriteFile(filepath.Join(cache, "pkg"), []byte(strings.Repeat("p", 3000)), 0o644)
+	_ = os.MkdirAll(cache, 0o750)
+	_ = os.WriteFile(filepath.Join(cache, "pkg"), []byte(strings.Repeat("p", 3000)), 0o600)
 
 	oldH := newHarness(t)
 	m := manifest.New(manifest.Machine{OS: "windows", Arch: "amd64"})

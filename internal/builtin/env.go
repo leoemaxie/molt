@@ -108,6 +108,7 @@ func (Env) Collect(_ context.Context, env *plugin.Env) ([]manifest.Item, error) 
 		if env.Platform.OS() == "windows" {
 			dir, _ = portableWindowsValue(e.Dir, home)
 		}
+
 		items = append(items, manifest.Item{
 			ID: manifest.ItemID(manifest.KindEnv, "env", "PATH="+strings.ToLower(dir)), Kind: manifest.KindEnv,
 			Name: "PATH " + dir, Plugin: "env", Include: true,

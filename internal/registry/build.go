@@ -75,7 +75,7 @@ func BuildIndex(srcDir, outDir, name string) (*Index, error) {
 		rel := fmt.Sprintf("plugins/%s/%s/%s.toml", info.Name, info.Version, info.Name)
 
 		dst := filepath.Join(outDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 			return nil, err
 		}
 

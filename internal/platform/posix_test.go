@@ -27,7 +27,7 @@ func TestPosixPersistsVariablesAndPath(t *testing.T) {
 
 	p := current().(posix)
 
-	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte("# mine\nalias x=y"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte("# mine\nalias x=y"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -40,7 +40,7 @@ func TestPosixPersistsVariablesAndPath(t *testing.T) {
 	}
 
 	bin := filepath.Join(home, "bin")
-	if err := os.MkdirAll(bin, 0o755); err != nil {
+	if err := os.MkdirAll(bin, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,7 +85,7 @@ func TestPosixPersistsVariablesAndPath(t *testing.T) {
 
 	// A profile copied from the old machine replaces .bashrc; finishing the
 	// apply puts the line back.
-	_ = os.WriteFile(filepath.Join(home, ".bashrc"), []byte("# from the old machine\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(home, ".bashrc"), []byte("# from the old machine\n"), 0o600)
 
 	if err := p.FinishApply(); err != nil {
 		t.Fatal(err)

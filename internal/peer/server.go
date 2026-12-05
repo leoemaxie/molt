@@ -184,7 +184,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	go func() {
 		<-ctx.Done()
 
-		sh, c := context.WithTimeout(context.Background(), 3*time.Second)
+		sh, c := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer c()
 
 		_ = hs.Shutdown(sh)
@@ -244,7 +244,7 @@ func (s *Server) share(name string) (Share, bool) {
 	return s.opts.Shares[i], true
 }
 
-func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleInfo(w http.ResponseWriter, _ *http.Request) {
 	host, _ := os.Hostname()
 
 	info := Info{Name: s.opts.Name, Hostname: host, OS: runtime.GOOS, Version: s.opts.Version, Shares: []ShareInfo{}}
@@ -313,7 +313,7 @@ func (s *Server) buildIndex(ctx context.Context, sh Share) ([]Entry, map[string]
 
 		info, err := d.Info()
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // a file that vanished is not offered
 		}
 
 		rel, err := filepath.Rel(sh.Dir, p)

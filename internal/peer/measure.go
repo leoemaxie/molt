@@ -37,7 +37,7 @@ func Measure(dir string) (files int, bytes int64, err error) {
 
 		info, ierr := d.Info()
 		if ierr != nil {
-			return nil
+			return nil //nolint:nilerr // a file that vanished is not counted
 		}
 
 		files++

@@ -42,7 +42,7 @@ func (docker) Info() pluginapi.Info {
 	}
 }
 
-func (docker) Detect(context.Context, pluginapi.Request) (bool, error) {
+func (docker) Detect(context.Context, pluginapi.Request) (bool, error) { //nolint:unparam // fixed by the plugin interface
 	_, err := exec.LookPath("docker")
 
 	return err == nil, nil
@@ -98,7 +98,7 @@ func (docker) Collect(ctx context.Context, _ pluginapi.Request) ([]manifest.Item
 }
 
 // Plan proposes actions only. Molt runs them after the user approves.
-func (docker) Plan(ctx context.Context, req pluginapi.Request) ([]pluginapi.Action, error) {
+func (docker) Plan(ctx context.Context, req pluginapi.Request) ([]pluginapi.Action, error) { //nolint:unparam // fixed by the plugin interface
 	have, _, _ := images(ctx)
 
 	out := make([]pluginapi.Action, 0, len(req.Items))

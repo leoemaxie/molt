@@ -32,25 +32,50 @@ func NewFake(goos, home string) *Fake {
 	return &Fake{GOOS: goos, HomeDir: home, Boot: map[string][]pluginapi.Action{}}
 }
 
-func (f *Fake) OS() string           { return f.GOOS }
-func (f *Fake) Arch() string         { return "amd64" }
-func (f *Fake) Home() string         { return f.HomeDir }
-func (f *Fake) ConfigDir() string    { return filepath.Join(f.HomeDir, ".config") }
+// OS reports the fake operating system.
+func (f *Fake) OS() string { return f.GOOS }
+
+// Arch reports a fixed architecture.
+func (f *Fake) Arch() string { return "amd64" }
+
+// Home returns the fake home folder.
+func (f *Fake) Home() string { return f.HomeDir }
+
+// ConfigDir returns the fake config folder.
+func (f *Fake) ConfigDir() string { return filepath.Join(f.HomeDir, ".config") }
+
+// LocalDataDir returns the fake local data folder.
 func (f *Fake) LocalDataDir() string { return filepath.Join(f.HomeDir, ".local", "share") }
-func (f *Fake) StateDir() string     { return filepath.Join(f.HomeDir, ".local", "state", "molt") }
+
+// StateDir returns the fake state folder.
+func (f *Fake) StateDir() string { return filepath.Join(f.HomeDir, ".local", "state", "molt") }
+
+// PluginDirs returns the fake plugin folders.
 func (f *Fake) PluginDirs() []string {
 	return []string{filepath.Join(f.ConfigDir(), "molt", "plugins")}
 }
+
+// UserEnv returns the fake user environment variables.
 func (f *Fake) UserEnv() ([]EnvVar, error) {
 	return append([]EnvVar(nil), f.Env...), nil
 }
+
+// PathEntries returns the fake PATH entries.
 func (f *Fake) PathEntries() ([]PathEntry, error) {
 	return append([]PathEntry(nil), f.Path...), nil
 }
-func (f *Fake) RefreshPath() error               { return nil }
-func (f *Fake) ExpandVars(s string) string       { return s }
+
+// RefreshPath does nothing.
+func (f *Fake) RefreshPath() error { return nil }
+
+// ExpandVars returns its input unchanged.
+func (f *Fake) ExpandVars(s string) string { return s }
+
+// Executables returns the name as the only match.
 func (f *Fake) Executables(name string) []string { return []string{name} }
-func (f *Fake) IsElevated() bool                 { return f.Elevated }
+
+// IsElevated reports the configured elevation.
+func (f *Fake) IsElevated() bool { return f.Elevated }
 
 // FinishApply counts calls.
 func (f *Fake) FinishApply() error {
@@ -68,6 +93,7 @@ func (f *Fake) ElevateCommand(cmd []string) []string {
 	return append([]string{f.Sudo}, cmd...)
 }
 
+// SetUserEnv records a user environment variable.
 func (f *Fake) SetUserEnv(v EnvVar) error {
 	for i := range f.Env {
 		if strings.EqualFold(f.Env[i].Name, v.Name) {
@@ -82,6 +108,7 @@ func (f *Fake) SetUserEnv(v EnvVar) error {
 	return nil
 }
 
+// AddUserPath records a PATH entry.
 func (f *Fake) AddUserPath(dir string) error {
 	for _, p := range f.Path {
 		if SamePath(f.GOOS, p.Dir, dir) {
@@ -94,6 +121,7 @@ func (f *Fake) AddUserPath(dir string) error {
 	return nil
 }
 
+// Bootstrap returns the configured bootstrap actions.
 func (f *Fake) Bootstrap(command string) ([]pluginapi.Action, bool) {
 	a, ok := f.Boot[command]
 

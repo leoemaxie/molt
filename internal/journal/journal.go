@@ -59,6 +59,7 @@ func Open(path string) (*Journal, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer f.Close()
 
 	sc := bufio.NewScanner(f)
@@ -100,23 +101,23 @@ func (j *Journal) Append(e Entry) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	if err := os.MkdirAll(filepath.Dir(j.path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(j.path), 0o750); err != nil {
 		return err
 	}
 
-	f, err := os.OpenFile(j.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(j.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 
 	if _, err := f.Write(append(line, '\n')); err != nil {
-		f.Close()
+		_ = f.Close()
 
 		return err
 	}
 
 	if err := f.Sync(); err != nil {
-		f.Close()
+		_ = f.Close()
 
 		return err
 	}

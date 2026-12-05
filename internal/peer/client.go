@@ -73,16 +73,16 @@ func (c *Client) get(ctx context.Context, path string, header map[string]string)
 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		return nil, ErrWrongCode
 	case resp.StatusCode == http.StatusTooManyRequests:
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		return nil, errors.New("the server is pausing after wrong codes; wait a minute and try again")
 	case resp.StatusCode >= 300:
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		return nil, fmt.Errorf("server answered %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}

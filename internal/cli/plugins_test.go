@@ -35,12 +35,12 @@ func publish(t *testing.T, version string) (reg, pub string) {
 	work := t.TempDir()
 
 	src := filepath.Join(work, "src")
-	if err := os.MkdirAll(src, 0o755); err != nil {
+	if err := os.MkdirAll(src, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
 	spec := strings.Replace(rubyV1, `"1.0.0"`, `"`+version+`"`, 1)
-	if err := os.WriteFile(filepath.Join(src, "demo.toml"), []byte(spec), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "demo.toml"), []byte(spec), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -100,7 +100,7 @@ func TestPluginInstallUpdateVerifyRemove(t *testing.T) {
 	work := filepath.Dir(reg)
 
 	src := filepath.Join(work, "src")
-	if err := os.WriteFile(filepath.Join(src, "demo.toml"), []byte(strings.Replace(rubyV1, `"1.0.0"`, `"1.1.0"`, 1)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "demo.toml"), []byte(strings.Replace(rubyV1, `"1.0.0"`, `"1.1.0"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -160,12 +160,12 @@ func TestPluginSyncFromBundle(t *testing.T) {
 	}
 	// A bundle whose manifest says it was scanned with demo 1.0.0.
 	bundle := filepath.Join(t.TempDir(), "b")
-	if err := os.MkdirAll(bundle, 0o755); err != nil {
+	if err := os.MkdirAll(bundle, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
 	manifest := "schema = 1\n[machine]\nos = \"windows\"\narch = \"amd64\"\nhostname = \"old\"\n[[plugins]]\nname = \"demo\"\nversion = \"1.0.0\"\nsource = \"declarative\"\n[[plugins]]\nname = \"git\"\nversion = \"0.1.0\"\nsource = \"builtin\"\n"
-	if err := os.WriteFile(filepath.Join(bundle, "molt.toml"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(bundle, "molt.toml"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// "New machine": empty home, plugin not installed yet.

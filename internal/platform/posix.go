@@ -238,7 +238,7 @@ func (p posix) RefreshPath() error {
 // case a profile copied from the old machine replaced one Molt had edited.
 func (p posix) FinishApply() error {
 	if _, err := os.Stat(p.EnvFile()); err != nil {
-		return nil
+		return nil //nolint:nilerr // no env file means nothing to source
 	}
 
 	return p.ensureSourced()
@@ -296,7 +296,7 @@ func appendLineOnce(path, line string) error {
 		return nil
 	}
 
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}

@@ -5,8 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-// The manifest is a readable, versioned description of a developer environment
-// which moves between machines.
+// Package manifest defines the manifest: a readable, versioned description
+// of a developer environment which moves between machines.
 //
 // The manifest records intent e.g ("Node 20 through mise", "this VS Code
 // extension") rather than operating system commands.
