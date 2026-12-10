@@ -36,4 +36,6 @@ Moves between operating systems (Molt 3) were added without breaking any contrac
 
 The event stream and structured errors ([EVENT_STREAM.md](EVENT_STREAM.md)) were additive too: the `molt.event.v1` schema, the `--json-stream` flag, and the optional `reason` and `next` fields on `molt.error.v1`. Existing `code` values, `--json` output and exit codes did not change.
 
+Manual steps ([MANUAL_STEPS.md](MANUAL_STEPS.md)) were additive: the `molt verify` and `molt done` commands with their schemas `molt.verify.v1` and `molt.done.v1`, an optional `manual` array on `molt.apply.v1`, optional `manual_done`, `how_to_verify` and `mark_done` fields on two events, and the error reasons `no_manual_steps` and `unknown_step`. `molt.plan.v1` is unchanged.
+
 Saved plans ([PLAN_ARTIFACTS.md](PLAN_ARTIFACTS.md)) were also additive: the `molt.planfile.v1` schema, the optional `plan_id` and `plan_file` fields on `molt.plan.v1`, the optional `plan_id` field on `molt.apply.v1`, the `-save` flag, an optional plan ID argument to `apply`, and the error code `plan_drifted`. Exit codes did not change.

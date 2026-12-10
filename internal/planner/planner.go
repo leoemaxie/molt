@@ -259,6 +259,22 @@ func (t *translator) installable(name string) bool {
 	return ok
 }
 
+// onPath reports whether the package's commands are all available here. A
+// package with no known commands is never taken to be installed.
+func (t *translator) onPath(commands []string) bool {
+	if len(commands) == 0 {
+		return false
+	}
+
+	for _, c := range commands {
+		if !t.env.Has(c) {
+			return false
+		}
+	}
+
+	return true
+}
+
 func (t *translator) choose(p catalog.Package) (catalog.Choice, bool) {
 	if c, ok := t.cat.Choose(p, t.goos, t.detected); ok {
 		return c, true
@@ -321,6 +337,17 @@ func (t *translator) translate(items []manifest.Item) ([]manifest.Item, []plugin
 		}
 
 		c, ok := t.choose(p)
+		if !ok && t.onPath(p.Commands) {
+			// Nothing here offers it, but the person installed it by hand.
+			early = append(early, pluginapi.Action{
+				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusSatisfied,
+				Description: fmt.Sprintf("%s is already installed", p.Name),
+				Reason:      fmt.Sprintf("found %s on PATH (was %s)", p.Commands[0], from),
+			})
+
+			continue
+		}
+
 		if !ok {
 			early = append(early, pluginapi.Action{
 				Plugin: it.Plugin, ItemID: it.ID, Type: pluginapi.ActionManual, Status: pluginapi.StatusManual,

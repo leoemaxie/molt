@@ -20,6 +20,7 @@ import (
 
 	"github.com/leoemaxie/molt/internal/engine"
 	"github.com/leoemaxie/molt/internal/executor"
+	"github.com/leoemaxie/molt/internal/manual"
 	"github.com/leoemaxie/molt/internal/planfile"
 	"github.com/leoemaxie/molt/pkg/pluginapi"
 )
@@ -29,6 +30,7 @@ type applyData struct {
 	PlanID string           `json:"plan_id,omitempty"` // when a saved plan was applied
 	DryRun bool             `json:"dry_run"`
 	Result *executor.Result `json:"result"`
+	Manual []manual.View    `json:"manual,omitempty"` // steps for the person, with how to check and mark them
 }
 
 func applyCommand() command {
@@ -94,6 +96,8 @@ func applyCommand() command {
 					}
 				}
 
+				a.manual = a.openManual(eng.Env.Platform.StateDir(), data, *bundle)
+
 				pending := plan.Counts()[pluginapi.StatusPending]
 				if !a.g.json {
 					a.printPlan(plan)
@@ -101,10 +105,11 @@ func applyCommand() command {
 				}
 
 				if pending == 0 {
+					a.manual.record(a, plan.Actions, !*dryRun)
 					a.announceApply(dir, planID, *dryRun, plan.Actions)
 
 					if a.g.json {
-						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: &executor.Result{}}, plan.Warnings)
+						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: &executor.Result{}, Manual: a.manual.views(plan.Actions)}, plan.Warnings)
 					} else {
 						fmt.Fprintln(a.stdout, a.style.Green("Nothing to do."))
 					}
@@ -136,6 +141,9 @@ func applyCommand() command {
 					a.prepareAdmin(eng.Env.Platform.OS())
 				}
 
+				// Written down before anything runs, so the list exists even if the
+				// run is interrupted.
+				a.manual.record(a, plan.Actions, !*dryRun)
 				a.announceApply(dir, planID, *dryRun, plan.Actions)
 
 				opts := engine.ApplyOptions{DryRun: *dryRun, JournalKey: engine.JournalKeyFor(data)}
@@ -167,7 +175,7 @@ func applyCommand() command {
 				}
 
 				if a.g.json {
-					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: res}, plan.Warnings)
+					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: res, Manual: a.manual.views(plan.Actions)}, plan.Warnings)
 				} else {
 					a.printApplySummary(applyEnd{res: res, plan: plan, dryRun: *dryRun, took: time.Since(started), resume: resumeCommand(*bundle, planID)})
 				}
@@ -185,16 +193,7 @@ func applyCommand() command {
 // savePlanCommand is the command that makes a fresh saved plan for bundle,
 // ready to print as a next step.
 func savePlanCommand(bundle string) string {
-	cmd := "molt plan -save"
-	if bundle == defaultBundle {
-		return cmd
-	}
-
-	if strings.ContainsAny(bundle, " \t") {
-		bundle = `"` + bundle + `"`
-	}
-
-	return cmd + " -bundle " + bundle
+	return "molt plan -save" + bundleFlag(bundle)
 }
 
 func needsAdmin(actions []pluginapi.Action) bool {

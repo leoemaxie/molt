@@ -89,6 +89,9 @@ func planCommand() command {
 					return err
 				}
 
+				// Read only: plan shows what the person has already done, and writes nothing.
+				a.manual = a.openManual(eng.Env.Platform.StateDir(), data, *bundle)
+
 				out := planData{Bundle: dir, Counts: plan.Counts(), Actions: plan.Actions}
 
 				if *save {

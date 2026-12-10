@@ -80,12 +80,13 @@ func (a *app) emit(typ string, data any) {
 }
 
 type applyStartedEvent struct {
-	Bundle    string `json:"bundle"`
-	PlanID    string `json:"plan_id,omitempty"`
-	DryRun    bool   `json:"dry_run"`
-	Pending   int    `json:"pending"`
-	Manual    int    `json:"manual"`
-	Satisfied int    `json:"satisfied"`
+	Bundle     string `json:"bundle"`
+	PlanID     string `json:"plan_id,omitempty"`
+	DryRun     bool   `json:"dry_run"`
+	Pending    int    `json:"pending"`
+	Manual     int    `json:"manual"`                // steps still open
+	ManualDone int    `json:"manual_done,omitempty"` // steps the person already did
+	Satisfied  int    `json:"satisfied"`
 }
 
 type manualRequiredEvent struct {
@@ -93,6 +94,8 @@ type manualRequiredEvent struct {
 	Plugin      string `json:"plugin"`
 	Description string `json:"description"`
 	Reason      string `json:"reason,omitempty"`
+	HowToVerify string `json:"how_to_verify"`
+	MarkDone    string `json:"mark_done"`
 }
 
 type stepStartedEvent struct {
@@ -133,14 +136,13 @@ func (a *app) announceApply(bundle, planID string, dryRun bool, actions []plugin
 		return
 	}
 
-	started := applyStartedEvent{Bundle: bundle, PlanID: planID, DryRun: dryRun}
+	open, doneByYou := a.manual.split(actions)
+	started := applyStartedEvent{Bundle: bundle, PlanID: planID, DryRun: dryRun, Manual: len(open), ManualDone: len(doneByYou)}
 
 	for _, act := range actions {
 		switch act.Status {
 		case pluginapi.StatusPending:
 			started.Pending++
-		case pluginapi.StatusManual:
-			started.Manual++
 		case pluginapi.StatusSatisfied:
 			started.Satisfied++
 		}
@@ -148,10 +150,13 @@ func (a *app) announceApply(bundle, planID string, dryRun bool, actions []plugin
 
 	a.stream.event("apply.started", started)
 
-	for _, act := range actions {
-		if act.Status == pluginapi.StatusManual {
-			a.stream.event("manual.required", manualRequiredEvent{ActionID: act.ID, Plugin: act.Plugin, Description: act.Description, Reason: act.Reason})
-		}
+	flags := a.manual.flagsOrEmpty()
+
+	for _, act := range open {
+		a.stream.event("manual.required", manualRequiredEvent{
+			ActionID: act.ID, Plugin: act.Plugin, Description: act.Description, Reason: act.Reason,
+			HowToVerify: "molt verify" + flags, MarkDone: "molt done" + flags + " " + act.ID,
+		})
 	}
 }
 

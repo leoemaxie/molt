@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/leoemaxie/molt/internal/executor"
+	"github.com/leoemaxie/molt/internal/manual"
 	"github.com/leoemaxie/molt/internal/planner"
 	"github.com/leoemaxie/molt/pkg/pluginapi"
 )
@@ -51,7 +52,7 @@ func (a *app) printPlan(plan *planner.Plan) {
 		fmt.Fprintf(a.stderr, "%s %s\n", s.Yellow("warning:"), w)
 	}
 
-	var pending, manual, satisfied []pluginapi.Action
+	var pending, satisfied []pluginapi.Action
 
 	admin := 0
 
@@ -63,12 +64,13 @@ func (a *app) printPlan(plan *planner.Plan) {
 			if act.Elevated {
 				admin++
 			}
-		case pluginapi.StatusManual:
-			manual = append(manual, act)
 		case pluginapi.StatusSatisfied:
 			satisfied = append(satisfied, act)
 		}
 	}
+
+	// Manual steps the person has already done are not asked for again.
+	manual, doneByYou := a.manual.split(plan.Actions)
 
 	verdict := a.verdict(
 		count(len(pending), "%d to run", s.Cyan),
@@ -84,6 +86,11 @@ func (a *app) printPlan(plan *planner.Plan) {
 
 	if len(manual) > 0 {
 		a.printManual(manual)
+	}
+
+	if len(doneByYou) > 0 {
+		fmt.Fprintf(a.stdout, "\n%s\n", s.Dim(fmt.Sprintf("%s  %d manual %s done by you; \"molt verify\" lists them.",
+			a.sym.OK, len(doneByYou), plural(len(doneByYou), "step", "steps"))))
 	}
 
 	if len(pending) > 0 {
@@ -235,25 +242,105 @@ func (a *app) printApplySummary(e applyEnd) {
 		}
 	}
 
-	var manual []pluginapi.Action
-
-	for _, act := range e.plan.Actions {
-		if act.Status == pluginapi.StatusManual {
-			manual = append(manual, act)
-		}
-	}
-
+	manual, _ := a.manual.split(e.plan.Actions)
 	if len(manual) > 0 {
 		a.printManual(manual)
 	}
 
-	if res.Failed > 0 {
+	switch {
+	case res.Failed > 0:
 		fmt.Fprintf(a.stdout, "\n%s   %s     %s\n", s.Bold("Next"), s.Cyan(e.resume), s.Dim("finished steps are skipped"))
 
 		if res.Journal != "" {
 			fmt.Fprintf(a.stdout, "       %s\n", s.Dim("Journal: "+res.Journal))
 		}
+	case len(manual) > 0:
+		fmt.Fprintf(a.stdout, "\n%s   %s     %s\n", s.Bold("Next"), s.Cyan("molt verify"+a.manual.flagsOrEmpty()), s.Dim("when you have done these"))
 	}
+}
+
+// printChecklist shows the manual steps: what is open, what is done.
+func (a *app) printChecklist(m *manualTracker, resolved int) {
+	s := a.style
+
+	var open, done []manual.Entry
+
+	for _, e := range m.led.Steps {
+		if e.Done() {
+			done = append(done, e)
+		} else {
+			open = append(open, e)
+		}
+	}
+
+	if len(m.led.Steps) == 0 {
+		fmt.Fprintf(a.stdout, "%s   %s\n", s.Bold("Manual steps"), s.Dim("none; there is nothing for you to do"))
+
+		return
+	}
+
+	fmt.Fprintf(a.stdout, "%s   %s\n", s.Bold("Manual steps"), a.verdict(
+		count(len(open), "%d open", s.Yellow),
+		count(len(done), "%d done", s.Green),
+		count(resolved, "%d found done just now", s.Dim),
+	))
+
+	if len(open) > 0 {
+		fmt.Fprintf(a.stdout, "\n%s\n", s.Bold(fmt.Sprintf("Open (%d)", len(open))))
+
+		for _, e := range open {
+			v := manual.ViewOf(e, m.flags)
+
+			fmt.Fprintf(a.stdout, "  %s  %s\n", s.Yellow(a.sym.Manual), sanitize(e.Description))
+
+			if e.Reason != "" {
+				fmt.Fprintf(a.stdout, "     %s\n", s.Dim(sanitize(e.Reason)))
+			}
+
+			fmt.Fprintf(a.stdout, "     %s\n", s.Dim("when done: ")+s.Cyan(v.MarkDone))
+		}
+	}
+
+	if len(done) > 0 {
+		fmt.Fprintf(a.stdout, "\n%s\n", s.Bold(fmt.Sprintf("Done (%d)", len(done))))
+
+		for _, e := range done {
+			fmt.Fprintf(a.stdout, "  %s  %s  %s\n", s.Green(a.sym.OK), sanitize(e.Description), s.Dim(e.Via))
+		}
+	}
+
+	if len(open) == 0 {
+		fmt.Fprintf(a.stdout, "\n%s\n", s.Green("Nothing left for you."))
+
+		return
+	}
+
+	fmt.Fprintf(a.stdout, "\n%s\n", s.Dim("molt verify checks again."))
+}
+
+// printDone confirms what "molt done" changed.
+func (a *app) printDone(out doneData, m *manualTracker) {
+	s := a.style
+
+	for _, v := range out.Changed {
+		if out.Undone {
+			fmt.Fprintf(a.stdout, "  %s  %s %s\n", s.Yellow(a.sym.Manual), "reopened:", sanitize(v.Task))
+		} else {
+			fmt.Fprintf(a.stdout, "  %s  %s %s\n", s.Green(a.sym.OK), "marked done:", sanitize(v.Task))
+		}
+	}
+
+	if len(out.Changed) == 0 {
+		fmt.Fprintln(a.stdout, s.Dim("Nothing to change."))
+	}
+
+	if out.Open == 0 {
+		fmt.Fprintf(a.stdout, "\n%s\n", s.Green("Nothing left for you."))
+
+		return
+	}
+
+	fmt.Fprintf(a.stdout, "\n%d still open; %s lists them.\n", out.Open, s.Cyan("molt verify"+m.flags))
 }
 
 func firstLine(s string) string {
@@ -264,15 +351,7 @@ func firstLine(s string) string {
 
 // resumeCommand is the command that continues an apply after a failure.
 func resumeCommand(bundle, planID string) string {
-	cmd := "molt apply"
-
-	if bundle != defaultBundle {
-		if strings.ContainsAny(bundle, " \t") {
-			bundle = `"` + bundle + `"`
-		}
-
-		cmd += " -bundle " + bundle
-	}
+	cmd := "molt apply" + bundleFlag(bundle)
 
 	if planID != "" {
 		cmd += " " + planID

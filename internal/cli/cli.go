@@ -103,6 +103,8 @@ type app struct {
 
 	stream *streamWriter // non-nil with --json-stream
 	sym    term.Glyphs   // symbols for the terminal views
+
+	manual *manualTracker // the bundle's manual steps, once a command has loaded it
 }
 
 type command struct {
@@ -114,7 +116,7 @@ type command struct {
 
 func commands() []command {
 	return []command{
-		scanCommand(), doctorCommand(), planCommand(), applyCommand(),
+		scanCommand(), doctorCommand(), planCommand(), applyCommand(), verifyCommand(), doneCommand(),
 		guiCommand(), serveCommand(), pullCommand(), pluginsCommand(), registryCommand(), schemaCommand(), versionCommand(),
 	}
 }
@@ -130,6 +132,17 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // MainContext is Main with a context the caller can cancel, which stops
 // long running commands such as serve and gui.
 func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	// A bare "molt" in a terminal says where you are and what to do next.
+	// Anywhere else it prints the help, as scripts expect.
+	if len(args) == 0 {
+		a := &app{stdin: stdin, stdout: stdout, stderr: stderr}
+		if a.setup(); a.tty {
+			a.showHome()
+
+			return ExitOK
+		}
+	}
+
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		if len(args) > 1 {
 			return MainContext(ctx, []string{args[1], "-h"}, stdin, stdout, stderr)
@@ -304,6 +317,8 @@ On the old machine:
 On the new machine:
   plan      Show what apply would do; changes nothing
   apply     Carry out the plan, with approval, journal and resume
+  verify    Check the steps only you can do, and show what is left
+  done      Say you did one of those steps
 
 For people who prefer not to use a terminal:
   gui       Open Molt in your browser (runs only on this computer)
