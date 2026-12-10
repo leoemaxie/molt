@@ -5,3 +5,4 @@
 *.test
 coverage.out
 /gui/native/molt-gui*
+/node_modules/

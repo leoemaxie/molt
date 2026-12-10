@@ -1,0 +1,14 @@
+{
+  "name": "molt-web-tools",
+  "private": true,
+  "description": "Formatting and lint tooling for internal/gui/web. Not shipped; the GUI has no build step.",
+  "scripts": {
+    "fmt": "prettier --write \"internal/gui/web/**/*.{html,css,js}\"",
+    "fmt:check": "prettier --check \"internal/gui/web/**/*.{html,css,js}\"",
+    "lint": "oxlint internal/gui/web"
+  },
+  "devDependencies": {
+    "oxlint": "1.97.0",
+    "prettier": "3.10.2"
+  }
+}

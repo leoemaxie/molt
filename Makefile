@@ -1,6 +1,6 @@
 # Developer targets. Each one wraps plain `go` commands, so they can also be
 # run directly where make is unavailable.
-.PHONY: build test lint cross registry native clean
+.PHONY: build test lint fmt-web lint-web cross registry native clean
 
 build:
 	go build -trimpath -o molt ./cmd/molt
@@ -12,6 +12,16 @@ test:
 
 lint:
 	golangci-lint run
+
+# Formatting and lint for internal/gui/web. Needs pnpm; install the tools with
+# `pnpm install --frozen-lockfile` (add --offline to use only the local store).
+# Not part of CI, and the GUI itself has no build step.
+fmt-web:
+	pnpm run fmt
+
+lint-web:
+	pnpm run fmt:check
+	pnpm run lint
 
 cross:
 	GOOS=windows GOARCH=amd64 go build -trimpath -o dist/molt-windows-amd64.exe ./cmd/molt
