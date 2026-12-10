@@ -113,7 +113,11 @@ $("#logBtn").addEventListener("click", () => {
 
 // Theme: follow the system until the person picks one.
 
-const THEMES = [null, "light", "dark"];
+const THEMES = [
+  [null, "Auto"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+];
 const THEME_KEY = "molt-theme";
 
 function readTheme() {
@@ -124,29 +128,36 @@ function readTheme() {
   }
 }
 
-function applyTheme(theme) {
-  if (theme) document.documentElement.dataset.theme = theme;
-  else delete document.documentElement.dataset.theme;
-  $("#themeBtn").replaceChildren(
-    h("span", {}, "Theme"),
-    h("span", { class: "muted" }, theme || "system"),
+function drawThemeControl(theme) {
+  $("#theme").replaceChildren(
+    ...THEMES.map(([value, label]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-pressed": String(value === theme),
+          title: value ? `${label} theme` : "Follow the system theme",
+          onclick: () => setTheme(value),
+        },
+        label,
+      ),
+    ),
   );
 }
 
-function cycleTheme() {
-  const next = THEMES[(THEMES.indexOf(readTheme()) + 1) % THEMES.length];
+function setTheme(theme) {
   try {
-    if (next) localStorage.setItem(THEME_KEY, next);
+    if (theme) localStorage.setItem(THEME_KEY, theme);
     else localStorage.removeItem(THEME_KEY);
   } catch {
     /* the choice just will not be remembered */
   }
-  applyTheme(next);
+  if (theme) document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  drawThemeControl(theme);
 }
 
-$("#themeBtn").addEventListener("click", cycleTheme);
-applyTheme(readTheme());
-
+setTheme(readTheme());
 // Plugins dialog
 
 $("#pluginsBtn").addEventListener("click", showPlugins);
@@ -180,7 +191,10 @@ function commands() {
     { label: "Setting up: get downloads from my old computer", run: () => go("pull") },
     { label: "Show plugins", run: showPlugins },
     { label: "Show log", run: () => $("#logBtn").click() },
-    { label: "Change theme", run: cycleTheme },
+    ...THEMES.map(([value, label]) => ({
+      label: `Theme: ${label}`,
+      run: () => setTheme(value),
+    })),
   ];
 }
 

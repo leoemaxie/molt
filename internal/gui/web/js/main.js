@@ -20,11 +20,21 @@ import "./views/install.js";
 async function boot() {
   if (!token) {
     return show(
-      h("h1", {}, "Open Molt from the program"),
       h(
-        "p",
-        {},
-        'Run "molt gui" and use the address it prints. The address carries a private key that lets this page talk to the program.',
+        "div",
+        { class: "empty-state" },
+        h("h1", {}, "Open Molt from the terminal"),
+        h(
+          "p",
+          {},
+          "This page only works with the link Molt prints when it starts. Run the command below, then open the link it shows.",
+        ),
+        h("div", { class: "cmd" }, "molt gui"),
+        h(
+          "p",
+          { class: "muted" },
+          "The link carries a private key, so other websites and programs on your computer cannot control Molt.",
+        ),
       ),
     );
   }

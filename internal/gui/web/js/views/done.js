@@ -10,13 +10,18 @@ function doneView() {
   show(
     h("h1", {}, "Your bundle is ready"),
     h(
+      "p",
+      {},
+      "Molt saved what it found in one folder. Take that folder to your new computer and Molt will set it up from there.",
+    ),
+    h(
       "div",
       { class: "card" },
-      h("p", {}, "It is saved in this folder:"),
-      h("code", { class: "mono" }, state.bundle),
+      h("div", { class: "muted" }, "Bundle folder"),
       h(
         "div",
-        { class: "row mt" },
+        { class: "row spread" },
+        h("code", { class: "mono" }, state.bundle),
         h(
           "button",
           {
@@ -30,31 +35,43 @@ function doneView() {
         ),
       ),
     ),
-    h("h2", {}, "On the new computer"),
+    h("h2", {}, "Get it to your new computer"),
+    h(
+      "div",
+      { class: "grid" },
+      h(
+        "div",
+        { class: "card option" },
+        h("h3", {}, "Over Wi-Fi"),
+        h(
+          "p",
+          { class: "muted" },
+          "Easiest when both computers are on the same network. Molt sends the bundle and your package downloads, so nothing is downloaded twice.",
+        ),
+      ),
+      h(
+        "div",
+        { class: "card option" },
+        h("h3", {}, "USB drive or cloud folder"),
+        h(
+          "p",
+          { class: "muted" },
+          "Copy the whole bundle folder across. Package downloads are not included, so the new computer fetches them itself.",
+        ),
+      ),
+    ),
+    h("h2", {}, "Then, on the new computer"),
     h(
       "ol",
-      {},
-      h(
-        "li",
-        {},
-        'Copy the whole folder to a USB drive, or use "Share over Wi-Fi", which sends the bundle too.',
-      ),
-      h(
-        "li",
-        {},
-        'Install Molt, then run the same app and choose "I am setting up this computer".',
-      ),
-      h("li", {}, "Open the folder and follow the steps."),
+      { class: "steps-list" },
+      h("li", {}, "Install Molt and open it."),
+      h("li", {}, 'Choose "I am setting up this computer".'),
+      h("li", {}, "Open the bundle folder, review the plan, and install."),
     ),
     h(
       "p",
-      { class: "muted" },
-      "The bundle holds settings and lists of what you have installed. It never holds passwords, tokens or private keys.",
-    ),
-    h(
-      "p",
-      { class: "muted" },
-      "Sharing sends the bundle and package caches (npm, pip, Go and more) straight to the new computer, so nothing needs a USB drive and you do not download packages twice.",
+      { class: "muted mt" },
+      "The bundle lists your settings and what is installed. Passwords, tokens and private keys are never included.",
     ),
   );
   actions(
@@ -63,7 +80,6 @@ function doneView() {
     h("button", { class: "btn primary", onclick: () => go("share") }, "Share over Wi-Fi"),
   );
 }
-
 async function shareView() {
   setStep("old", 3);
   const box = h("div");

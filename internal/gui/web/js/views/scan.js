@@ -21,7 +21,18 @@ async function scanView() {
     h(
       "p",
       {},
-      "Molt looks for runtimes, packages, editor extensions, Git settings, SSH settings and your code repositories. It only reads; nothing on this computer changes except the bundle folder.",
+      "Molt takes stock of your development setup so it can be rebuilt on another computer. It only reads: the single thing it writes is the bundle folder below.",
+    ),
+    h(
+      "div",
+      { class: "tags", "aria-label": "What Molt looks for" },
+      [
+        "Languages and runtimes",
+        "Installed packages",
+        "Editor extensions",
+        "Git and SSH settings",
+        "Code repositories",
+      ].map((t) => h("span", { class: "chip" }, t)),
     ),
     h(
       "div",
