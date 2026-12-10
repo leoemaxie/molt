@@ -252,20 +252,20 @@ func buildEnv(f Fixture) (*plugin.Env, func(), error) {
 		rel = strings.TrimPrefix(strings.TrimPrefix(rel, "~/"), "~\\")
 
 		path := filepath.Join(home, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			cleanup()
 
 			return nil, nil, err
 		}
 
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			cleanup()
 
 			return nil, nil, err
 		}
 	}
 
-	if err := os.MkdirAll(home, 0o755); err != nil {
+	if err := os.MkdirAll(home, 0o750); err != nil {
 		cleanup()
 
 		return nil, nil, err

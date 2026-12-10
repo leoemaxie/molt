@@ -21,11 +21,11 @@ func write(t *testing.T, root, rel, body string) {
 	t.Helper()
 
 	p := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -98,16 +98,16 @@ func TestRoundTripSkipChangeResume(t *testing.T) {
 	}
 
 	// A resumable partial: the first 1000 bytes are already there.
-	os.Remove(filepath.Join(dst, "deep", "b.bin"))
-	os.WriteFile(filepath.Join(dst, "deep", "b.bin.molt-part"), []byte(strings.Repeat("b", 1000)), 0o644)
+	_ = os.Remove(filepath.Join(dst, "deep", "b.bin"))
+	_ = os.WriteFile(filepath.Join(dst, "deep", "b.bin.molt-part"), []byte(strings.Repeat("b", 1000)), 0o600)
 
 	res, err = Pull(ctx, c, PullOptions{Share: "npm-cache", Dest: dst})
 	if err != nil || res.Fetched != 1 || len(res.Failures) != 0 {
 		t.Fatalf("resume %+v %v", res, err)
 	}
 	// A corrupt partial is repaired by a clean retry.
-	os.Remove(filepath.Join(dst, "deep", "b.bin"))
-	os.WriteFile(filepath.Join(dst, "deep", "b.bin.molt-part"), []byte(strings.Repeat("X", 1000)), 0o644)
+	_ = os.Remove(filepath.Join(dst, "deep", "b.bin"))
+	_ = os.WriteFile(filepath.Join(dst, "deep", "b.bin.molt-part"), []byte(strings.Repeat("X", 1000)), 0o600)
 
 	res, _ = Pull(ctx, c, PullOptions{Share: "npm-cache", Dest: dst})
 	if res.Fetched != 1 || len(res.Failures) != 0 {
@@ -152,7 +152,8 @@ func TestTraversalAndLockout(t *testing.T) {
 	for _, p := range []string{"../etc/passwd", "..%2f..%2fx", "nope"} {
 		body, _, err := c.open(ctx, "npm-cache", p, 0)
 		if err == nil {
-			body.Close()
+			_ = body.Close()
+
 			t.Fatalf("served %q", p)
 		}
 	}
@@ -165,7 +166,7 @@ func TestTraversalAndLockout(t *testing.T) {
 
 	bad, _ := Dial(addr, formatCode(pc.fp, "AAAAAAAA"))
 	for i := 0; i < maxFailures; i++ {
-		bad.Info(ctx)
+		_, _ = bad.Info(ctx)
 	}
 
 	_, err := bad.Info(ctx)
@@ -200,7 +201,7 @@ func TestDiscover(t *testing.T) {
 	}
 
 	port := pc.LocalAddr().(*net.UDPAddr).Port
-	pc.Close()
+	_ = pc.Close()
 
 	src := t.TempDir()
 	write(t, src, "a", "x")

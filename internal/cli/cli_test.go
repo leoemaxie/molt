@@ -44,7 +44,7 @@ func isolate(t *testing.T) string {
 
 func TestScanPlanApplyJSON(t *testing.T) {
 	home := isolate(t)
-	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte("alias g=git\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte("alias g=git\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,7 +85,7 @@ func TestScanPlanApplyJSON(t *testing.T) {
 	}
 
 	newHome := os.Getenv("HOME")
-	if data, _ := os.ReadFile(filepath.Join(newHome, ".bashrc")); string(data) != "alias g=git\n" {
+	if data, _ := os.ReadFile(filepath.Join(newHome, ".bashrc")); string(data) != "alias g=git\n" { //nolint:gosec // G703: temporary test home
 		t.Fatalf("bashrc not restored: %q", data)
 	}
 

@@ -231,7 +231,7 @@ func (s *Store) place(ctx context.Context, name, version, kind string, data []by
 		perm = 0o755
 	}
 
-	if err := os.MkdirAll(s.Dir(), 0o755); err != nil {
+	if err := os.MkdirAll(s.Dir(), 0o750); err != nil {
 		return Result{}, err
 	}
 
@@ -243,7 +243,7 @@ func (s *Store) place(ctx context.Context, name, version, kind string, data []by
 	target := filepath.Join(s.Dir(), file)
 	// Write beside the final name, validate, then rename into place.
 	staged := target + ".new"
-	if err := os.WriteFile(staged, data, perm); err != nil {
+	if err := os.WriteFile(staged, data, perm); err != nil { //nolint:gosec // G703: staged is inside the plugin folder
 		return Result{}, err
 	}
 

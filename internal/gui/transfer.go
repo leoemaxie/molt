@@ -108,7 +108,7 @@ func (s *Server) handleShareStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", ":0") //nolint:gosec // G102: sharing on the local network is the purpose of this listener
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 

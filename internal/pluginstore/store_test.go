@@ -34,7 +34,7 @@ func makeRegistry(t *testing.T, sign bool) (dir string, key trust.Key) {
 	t.Helper()
 
 	src, out := t.TempDir(), t.TempDir()
-	if err := os.WriteFile(filepath.Join(src, "ruby.toml"), []byte(rubyTOML), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "ruby.toml"), []byte(rubyTOML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,7 +57,7 @@ func makeRegistry(t *testing.T, sign bool) (dir string, key trust.Key) {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(filepath.Join(out, registry.SignatureFile), []byte(sig), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(out, registry.SignatureFile), []byte(sig), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -96,7 +96,7 @@ func TestInstallVerifyRemove(t *testing.T) {
 
 	// Tampering is detected and the plugin is not loaded.
 	path := filepath.Join(st.Dir(), "ruby.toml")
-	if err := os.WriteFile(path, []byte(strings.Replace(rubyTOML, "Ruby", "Evil", 1)), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(rubyTOML, "Ruby", "Evil", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,7 +155,7 @@ func TestUnsignedAndUntrusted(t *testing.T) {
 
 func TestInstallRejectsBadHash(t *testing.T) {
 	reg, key := makeRegistry(t, true)
-	if err := os.WriteFile(filepath.Join(reg, "plugins", "ruby", "1.0.0", "ruby.toml"), []byte(rubyTOML+"\n# changed\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(reg, "plugins", "ruby", "1.0.0", "ruby.toml"), []byte(rubyTOML+"\n# changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -174,7 +174,7 @@ func TestInstallRejectsBadHash(t *testing.T) {
 func TestInstallFileAndMissing(t *testing.T) {
 	st := &Store{Root: t.TempDir()}
 	f := filepath.Join(t.TempDir(), "ruby.toml")
-	_ = os.WriteFile(f, []byte(rubyTOML), 0o644)
+	_ = os.WriteFile(f, []byte(rubyTOML), 0o600)
 
 	res, err := st.InstallFile(context.Background(), f, "linux")
 	if err != nil || res.Entry.Registry != "local:"+f {

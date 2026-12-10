@@ -18,6 +18,20 @@ linters:
       excludes:
         - G204 # running commands is the point of a plan executor; inputs come from approved plans
         - G304 # reading files chosen by the user or the manifest is intended
+    errcheck:
+      exclude-functions:
+        # Output to a terminal or a buffer, and cleanup that cannot be acted on.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (net.PacketConn).Close
+        - (net.Listener).Close
+        - os.Remove
+        - os.RemoveAll
+        - os.Chdir
+        - syscall.RegCloseKey
     misspell:
       locale: US
 

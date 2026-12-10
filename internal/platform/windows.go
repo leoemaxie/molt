@@ -211,7 +211,7 @@ func (windows) ExpandVars(s string) string {
 	}
 
 	buf := make([]uint16, maxValueDataLen)
-	r, _, _ := procExpandEnvStringsW.Call(uintptr(unsafe.Pointer(src)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	r, _, _ := procExpandEnvStringsW.Call(uintptr(unsafe.Pointer(src)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf))) //nolint:gosec // G103: Win32 calls take pointers through unsafe
 
 	n := int(r)
 	if n == 0 || n > len(buf) {
@@ -274,14 +274,14 @@ func (windows) IsElevated() bool {
 		return false
 	}
 
-	defer token.Close()
+	defer func() { _ = token.Close() }()
 
 	var (
 		elevated uint32
 		size     uint32
 	)
 
-	err = syscall.GetTokenInformation(token, tokenElevation, (*byte)(unsafe.Pointer(&elevated)), uint32(unsafe.Sizeof(elevated)), &size)
+	err = syscall.GetTokenInformation(token, tokenElevation, (*byte)(unsafe.Pointer(&elevated)), uint32(unsafe.Sizeof(elevated)), &size) //nolint:gosec // G103: Win32 calls take pointers through unsafe
 
 	return err == nil && elevated != 0
 }
@@ -304,16 +304,16 @@ func readEnvKey(root syscall.Handle, path string) ([]EnvVar, error) {
 	var out []EnvVar
 
 	for i := uint32(0); ; i++ {
-		nameLen := uint32(len(name))
-		dataLen := uint32(len(data) * 2)
+		nameLen := uint32(len(name))     //nolint:gosec // G115: registry value lengths are far below 4 GiB
+		dataLen := uint32(len(data) * 2) //nolint:gosec // G115: registry value lengths are far below 4 GiB
 
 		var typ uint32
 
 		r, _, _ := procRegEnumValueW.Call(
 			uintptr(h), uintptr(i),
-			uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&nameLen)),
-			0, uintptr(unsafe.Pointer(&typ)),
-			uintptr(unsafe.Pointer(&data[0])), uintptr(unsafe.Pointer(&dataLen)),
+			uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&nameLen)), //nolint:gosec // G103: Win32 calls take pointers through unsafe
+			0, uintptr(unsafe.Pointer(&typ)), //nolint:gosec // G103: Win32 calls take pointers through unsafe
+			uintptr(unsafe.Pointer(&data[0])), uintptr(unsafe.Pointer(&dataLen)), //nolint:gosec // G103: Win32 calls take pointers through unsafe
 		)
 		if syscall.Errno(r) == errNoMoreItems {
 			break
@@ -369,8 +369,8 @@ func writeEnvValue(v EnvVar) error {
 	}
 
 	r, _, _ := procRegSetValueExW.Call(
-		uintptr(h), uintptr(unsafe.Pointer(name)), 0, uintptr(typ),
-		uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2),
+		uintptr(h), uintptr(unsafe.Pointer(name)), 0, uintptr(typ), //nolint:gosec // G103: Win32 calls take pointers through unsafe
+		uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2), //nolint:gosec // G103: Win32 calls take pointers through unsafe
 	)
 	if r != 0 {
 		return syscall.Errno(r)
@@ -385,8 +385,9 @@ func broadcastEnvChange() {
 	msg, _ := syscall.UTF16PtrFromString("Environment")
 
 	var result uintptr
-	procSendMessageTimeoutW.Call(
-		hwndBroadcast, wmSettingChange, 0, uintptr(unsafe.Pointer(msg)),
-		smtoAbortIfHung, 5000, uintptr(unsafe.Pointer(&result)),
+
+	_, _, _ = procSendMessageTimeoutW.Call(
+		hwndBroadcast, wmSettingChange, 0, uintptr(unsafe.Pointer(msg)), //nolint:gosec // G103: Win32 calls take pointers through unsafe
+		smtoAbortIfHung, 5000, uintptr(unsafe.Pointer(&result)), //nolint:gosec // G103: Win32 calls take pointers through unsafe
 	)
 }

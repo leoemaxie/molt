@@ -45,12 +45,12 @@ func TestServePullEndToEnd(t *testing.T) {
 	old := isolate(t)
 
 	cache := filepath.Join(old, ".npm", "_cacache")
-	if err := os.MkdirAll(cache, 0o755); err != nil {
+	if err := os.MkdirAll(cache, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	os.WriteFile(filepath.Join(cache, "one"), []byte("hello"), 0o644)
-	os.WriteFile(filepath.Join(cache, "two"), []byte(strings.Repeat("z", 5000)), 0o644)
+	_ = os.WriteFile(filepath.Join(cache, "one"), []byte("hello"), 0o600)
+	_ = os.WriteFile(filepath.Join(cache, "two"), []byte(strings.Repeat("z", 5000)), 0o600)
 
 	m := manifest.New(manifest.Machine{OS: "windows", Arch: "amd64"})
 	m.Shares = []manifest.Share{{Name: "node-npm-cache", Plugin: "node", Path: "~/.npm", Files: 2, Bytes: 5005}}

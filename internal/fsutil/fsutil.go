@@ -24,7 +24,7 @@ import (
 // renames it into place, so readers never see a half written file.
 func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
 
@@ -37,7 +37,7 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	defer os.Remove(tmp) // no-op after a successful rename
 
 	if _, err := f.Write(data); err != nil {
-		f.Close()
+		_ = f.Close()
 
 		return err
 	}

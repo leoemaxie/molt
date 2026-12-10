@@ -81,7 +81,7 @@ func TestFindArtifactAndSearch(t *testing.T) {
 
 func TestHTTPRegistryAndPathEscape(t *testing.T) {
 	src, out := t.TempDir(), t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "x.toml"), []byte("api = 1\nname = \"xx\"\nversion = \"1.0.0\"\ndescription = \"d\"\n[detect]\nany_command = [\"xx\"]\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(src, "x.toml"), []byte("api = 1\nname = \"xx\"\nversion = \"1.0.0\"\ndescription = \"d\"\n[detect]\nany_command = [\"xx\"]\n"), 0o600)
 
 	idx, err := BuildIndex(src, out, "t")
 	if err != nil {
@@ -92,7 +92,7 @@ func TestHTTPRegistryAndPathEscape(t *testing.T) {
 	pub, priv, _ := trust.Generate("k")
 	key, _ := trust.ParseKey(pub)
 	sig, _ := trust.Sign(priv, data)
-	_ = os.WriteFile(filepath.Join(out, SignatureFile), []byte(sig), 0o644)
+	_ = os.WriteFile(filepath.Join(out, SignatureFile), []byte(sig), 0o600)
 
 	srv := httptest.NewServer(http.FileServer(http.Dir(out)))
 	defer srv.Close()

@@ -186,7 +186,7 @@ func pullOne(ctx context.Context, c *Client, opts PullOptions, e Entry, target s
 		return true, nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 		return false, err
 	}
 
@@ -249,7 +249,7 @@ func download(ctx context.Context, c *Client, share string, e Entry, part string
 			offset = 0
 		}
 
-		f, err := os.OpenFile(part, flags, 0o644)
+		f, err := os.OpenFile(part, flags, 0o600)
 		if err != nil {
 			return err
 		}

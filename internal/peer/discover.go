@@ -37,7 +37,7 @@ func announce(ctx context.Context, udpPort int, name string, tcpPort int) error 
 		return err
 	}
 
-	go func() { <-ctx.Done(); pc.Close() }()
+	go func() { <-ctx.Done(); _ = pc.Close() }()
 
 	reply, _ := json.Marshal(announcement{Molt: 1, Name: name, Port: tcpPort})
 
@@ -46,7 +46,7 @@ func announce(ctx context.Context, udpPort int, name string, tcpPort int) error 
 		n, from, err := pc.ReadFrom(buf)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil
+				return nil //nolint:nilerr // the listener was closed on purpose
 			}
 
 			return err

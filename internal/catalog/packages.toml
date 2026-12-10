@@ -372,7 +372,7 @@ winget = "7zip.7zip"
 scoop = "7zip"
 brew = "sevenzip"
 apt = "7zip"
-dnf = "p7zip"
+dnf = ["7zip", "p7zip"]
 pacman = "7zip"
 
 [[package]]
@@ -447,7 +447,8 @@ commands = ["pandoc"]
 winget = "JohnMacFarlane.Pandoc"
 scoop = "pandoc"
 brew = "pandoc"
-distro = "pandoc"
+apt = "pandoc"
+dnf = ["pandoc-cli", "pandoc"]
 pacman = "pandoc-cli"
 zypper = "pandoc-cli"
 
@@ -728,7 +729,7 @@ name = ".NET runtime"
 winget = ["Microsoft.DotNet.Runtime.8", "Microsoft.DotNet.Runtime.9", "Microsoft.DotNet.Runtime.10", "Microsoft.DotNet.Runtime.6", "Microsoft.DotNet.AspNetCore.8", "Microsoft.DotNet.AspNetCore.9", "Microsoft.DotNet.AspNetCore.6"]
 brew-cask = "dotnet-runtime"
 apt = "dotnet-runtime-8.0"
-dnf = "dotnet-runtime-8.0"
+dnf = ["dotnet-runtime-10.0", "dotnet-runtime-9.0", "dotnet-runtime-8.0"]
 pacman = "dotnet-runtime"
 
 [[package]]
@@ -739,7 +740,7 @@ winget = ["Microsoft.DotNet.SDK.8", "Microsoft.DotNet.SDK.9", "Microsoft.DotNet.
 scoop = "dotnet-sdk"
 brew-cask = "dotnet-sdk"
 apt = "dotnet-sdk-8.0"
-dnf = "dotnet-sdk-8.0"
+dnf = ["dotnet-sdk-10.0", "dotnet-sdk-9.0", "dotnet-sdk-8.0"]
 pacman = "dotnet-sdk"
 
 [[package]]
@@ -886,7 +887,6 @@ commands = ["kubectl"]
 winget = "Kubernetes.kubectl"
 scoop = "kubectl"
 brew = "kubernetes-cli"
-dnf = "kubernetes-client"
 pacman = "kubectl"
 snap = "kubectl"
 

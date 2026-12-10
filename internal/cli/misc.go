@@ -166,7 +166,7 @@ func schemaCommand() command {
 		name:    "schema",
 		summary: "Print the JSON Schema of the manifest, for editors and agents.",
 		usage:   "schema [manifest]",
-		flags: func(fs *flag.FlagSet) func(context.Context, *app, []string) error {
+		flags: func(_ *flag.FlagSet) func(context.Context, *app, []string) error {
 			return func(_ context.Context, a *app, args []string) error {
 				if len(args) > 1 || (len(args) == 1 && args[0] != "manifest") {
 					return usagef("usage: molt schema [manifest]")
@@ -196,7 +196,7 @@ func versionCommand() command {
 		name:    "version",
 		summary: "Print the Molt version.",
 		usage:   "version",
-		flags: func(fs *flag.FlagSet) func(context.Context, *app, []string) error {
+		flags: func(_ *flag.FlagSet) func(context.Context, *app, []string) error {
 			return func(_ context.Context, a *app, _ []string) error {
 				d := versionData{
 					Version: version.String(), Commit: version.Commit, Date: version.Date,

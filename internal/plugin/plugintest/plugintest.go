@@ -31,7 +31,7 @@ func Env(t testing.TB, goos string) (*plugin.Env, *platform.Fake, *runner.Fake) 
 	root := t.TempDir()
 
 	home := filepath.Join(root, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
+	if err := os.MkdirAll(home, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
@@ -53,11 +53,11 @@ func Write(t testing.TB, dir, rel, content string) string {
 	t.Helper()
 
 	p := filepath.Join(dir, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

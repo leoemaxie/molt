@@ -58,7 +58,7 @@ func newHarness(t *testing.T) *harness {
 		env, _, rn := plugintest.Env(t, "windows")
 		rn.Set("demo --version", "v1.2")
 		rn.Paths["demo-install"] = "/fake/bin/demo-install"
-		rn.Handler = func(name string, args []string) (runner.Result, error, bool) {
+		rn.Handler = func(name string, _ []string) (runner.Result, error, bool) {
 			if name == "demo-install" {
 				return runner.Result{}, nil, true
 			}
@@ -168,7 +168,13 @@ func TestAuthAndHost(t *testing.T) {
 	req.Header.Set("X-Molt-Token", h.srv.Token())
 	req.Header.Set("Content-Type", "text/plain")
 
-	resp, _ := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusUnsupportedMediaType {
 		t.Fatalf("text/plain write: %d", resp.StatusCode)
 	}
@@ -177,12 +183,24 @@ func TestAuthAndHost(t *testing.T) {
 	req.Host = "evil.example.com"
 	req.Header.Set("X-Molt-Token", h.srv.Token())
 
-	resp, _ = http.DefaultClient.Do(req)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("foreign host: %d", resp.StatusCode)
 	}
 	// The page itself needs no token and carries a strict policy.
-	resp, _ = http.Get(h.http.URL + "/")
+	resp, err = http.Get(h.http.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer resp.Body.Close()
+
 	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "default-src 'self'") {
 		t.Fatalf("page: %d %v", resp.StatusCode, resp.Header)
 	}
@@ -247,8 +265,8 @@ func TestScanChooseDoctorPlanApply(t *testing.T) {
 	// A bundle for a tool this machine lacks produces a pending action that apply runs.
 	manifest := "schema = 1\n[machine]\nos = \"windows\"\narch = \"amd64\"\nhostname = \"old-pc\"\nscanned_at = 2026-11-29T10:00:00Z\n[[items]]\nid = \"runtime:demo:other\"\nkind = \"runtime\"\nname = \"other\"\nversion = \"3.0\"\nplugin = \"demo\"\ninclude = true\n"
 	other := filepath.Join(t.TempDir(), "b2")
-	_ = os.MkdirAll(other, 0o755)
-	_ = os.WriteFile(filepath.Join(other, "molt.toml"), []byte(manifest), 0o644)
+	_ = os.MkdirAll(other, 0o750)
+	_ = os.WriteFile(filepath.Join(other, "molt.toml"), []byte(manifest), 0o600)
 
 	plan = h.call(t, "GET", "/api/plan?path="+other, nil)
 	if plan["counts"].(map[string]any)["pending"].(float64) != 1 {
@@ -309,10 +327,10 @@ func TestOneJobAtATimeAndCancel(t *testing.T) {
 func TestFolderPicker(t *testing.T) {
 	h := newHarness(t)
 	root := t.TempDir()
-	_ = os.MkdirAll(filepath.Join(root, "plain"), 0o755)
-	_ = os.MkdirAll(filepath.Join(root, "mine"), 0o755)
-	_ = os.MkdirAll(filepath.Join(root, ".hidden"), 0o755)
-	_ = os.WriteFile(filepath.Join(root, "mine", "molt.toml"), []byte("x"), 0o644)
+	_ = os.MkdirAll(filepath.Join(root, "plain"), 0o750)
+	_ = os.MkdirAll(filepath.Join(root, "mine"), 0o750)
+	_ = os.MkdirAll(filepath.Join(root, ".hidden"), 0o750)
+	_ = os.WriteFile(filepath.Join(root, "mine", "molt.toml"), []byte("x"), 0o600)
 	out := h.call(t, "GET", "/api/fs?path="+root, nil)
 
 	dirs := out["dirs"].([]any)
@@ -347,7 +365,7 @@ func TestBundleMissingAndInvalid(t *testing.T) {
 
 	bad := t.TempDir()
 
-	_ = os.WriteFile(filepath.Join(bad, "molt.toml"), []byte("not = valid"), 0o644)
+	_ = os.WriteFile(filepath.Join(bad, "molt.toml"), []byte("not = valid"), 0o600)
 	if code, _ := h.do(t, "GET", "/api/bundle?path="+bad, nil, h.srv.Token()); code != http.StatusBadRequest {
 		t.Fatalf("invalid manifest: %d", code)
 	}
@@ -410,7 +428,7 @@ func TestNativeHandlerInjectsTokenAndKeepsHostCheck(t *testing.T) {
 	var b bytes.Buffer
 
 	_, _ = b.ReadFrom(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 
 	if strings.Contains(b.String(), h.srv.Token()) {
 		t.Fatal("browser page must not contain the token")
@@ -419,7 +437,13 @@ func TestNativeHandlerInjectsTokenAndKeepsHostCheck(t *testing.T) {
 	req, _ := http.NewRequest("GET", h.http.URL+"/", nil)
 	req.Host = "wails.localhost"
 
-	resp, _ = http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("browser handler accepted a native host: %d", resp.StatusCode)
 	}
