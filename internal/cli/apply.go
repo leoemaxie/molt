@@ -19,11 +19,13 @@ import (
 
 	"github.com/leoemaxie/molt/internal/engine"
 	"github.com/leoemaxie/molt/internal/executor"
+	"github.com/leoemaxie/molt/internal/planfile"
 	"github.com/leoemaxie/molt/pkg/pluginapi"
 )
 
 type applyData struct {
 	Bundle string           `json:"bundle"`
+	PlanID string           `json:"plan_id,omitempty"` // when a saved plan was applied
 	DryRun bool             `json:"dry_run"`
 	Result *executor.Result `json:"result"`
 }
@@ -32,7 +34,7 @@ func applyCommand() command {
 	return command{
 		name:    "apply",
 		summary: "Carry out the plan on this machine. Shows the plan and asks first; -yes skips the question.\nCompleted steps are journaled, so running apply again resumes after a failure.",
-		usage:   "apply [-bundle DIR] [-only PLUGINS] [-yes] [-dry-run] [-exact]",
+		usage:   "apply [-bundle DIR] [-only PLUGINS] [-yes] [-dry-run] [-exact] [PLAN_ID]",
 		flags: func(fs *flag.FlagSet) func(context.Context, *app, []string) error {
 			bundle := fs.String("bundle", defaultBundle, "bundle directory or molt.toml path")
 			only := fs.String("only", "", "comma separated plugins to apply (default: all)")
@@ -41,13 +43,46 @@ func applyCommand() command {
 			exact := fs.Bool("exact", false, "install the versions recorded in the bundle, falling back to the latest where one is gone")
 
 			return func(ctx context.Context, a *app, args []string) error {
-				if len(args) > 0 {
-					return usagef("apply takes no arguments")
+				args, err := parseInterleaved(fs, args)
+				if err != nil {
+					return usageError{err.Error()}
+				}
+
+				if len(args) > 1 {
+					return usagef("apply takes at most one argument, a plan ID")
+				}
+
+				planID := ""
+				if len(args) == 1 {
+					planID = args[0]
+					if *only != "" || *exact {
+						return usagef("a saved plan fixes -only and -exact; run \"molt plan -save\" with them instead")
+					}
+				}
+
+				var saved *planfile.File
+
+				if planID != "" {
+					dir, _ := resolveBundle(*bundle)
+
+					var err error
+					if saved, err = planfile.Load(dir, planID); err != nil {
+						return err
+					}
+
+					*only, *exact = strings.Join(saved.Only, ","), saved.Exact
 				}
 
 				eng, plan, data, dir, err := a.loadPlan(ctx, *bundle, *only, *exact)
 				if err != nil {
 					return err
+				}
+
+				if saved != nil {
+					if drift := saved.Drift(data, eng.Env.Platform.OS(), plan.Actions); len(drift) > 0 {
+						return codedError{"plan_drifted", fmt.Sprintf("%s no longer matches this machine:\n  - %s\nNothing was changed. Run \"molt plan -save\" to review the current plan.",
+							planID, strings.Join(drift, "\n  - "))}
+					}
 				}
 
 				pending := plan.Counts()[pluginapi.StatusPending]
@@ -58,7 +93,7 @@ func applyCommand() command {
 
 				if pending == 0 {
 					if a.g.json {
-						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, DryRun: *dryRun, Result: &executor.Result{}}, plan.Warnings)
+						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: &executor.Result{}}, plan.Warnings)
 					} else {
 						fmt.Fprintln(a.stdout, a.style.Green("Nothing to do."))
 					}
@@ -92,7 +127,7 @@ func applyCommand() command {
 				}
 
 				if a.g.json {
-					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, DryRun: *dryRun, Result: res}, plan.Warnings)
+					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: res}, plan.Warnings)
 				} else {
 					a.printApplySummary(res, plan.Counts()[pluginapi.StatusManual], *dryRun)
 				}

@@ -7,7 +7,7 @@ Guidance for AI agents and scripts that **use** Molt, and for agents that **work
 ### Rules
 
 1. Always pass `--json`. Output is exactly one JSON document on stdout. Logs and progress go to stderr.
-2. Never run `molt apply --yes` unless the user approved the plan. Run `molt plan --json` first, show the user the pending actions, then apply.
+2. Never run `molt apply --yes` unless the user approved the plan. Run `molt plan --json -save` first, show the user the pending actions, then `molt apply --json --yes PLAN_ID` with the `plan_id` it printed. That applies exactly what the user saw. If the bundle or machine changed since, apply refuses with error code `plan_drifted` and changes nothing; plan again and show the user the new plan. `--yes` is still needed: a plan ID makes the plan exact, it does not approve it.
 3. Treat `status: "manual"` actions as tasks for the user. Molt cannot do them, by design (for example copying SSH keys).
 4. To change what moves, edit `molt.toml`: set `include = false` on an item. Validate edits against `molt schema` before running `plan`.
 5. A bundle from another operating system is fine: `plan` translates it. Actions whose description ends in "(was winget Git.Git)" were translated; manual actions explain what could not move. Show both to the user.
@@ -19,8 +19,8 @@ Guidance for AI agents and scripts that **use** Molt, and for agents that **work
 | --- | --- | --- |
 | `molt scan --json [-out DIR] [-only a,b]` | Scan and write a bundle | Writes the bundle folder only |
 | `molt doctor --json [-bundle DIR] [-fail-on error\|warning\|info\|never]` | Report problems | No |
-| `molt plan --json [-bundle DIR] [-only a,b] [-exact]` | List actions | No |
-| `molt apply --json --yes [-bundle DIR] [-only a,b] [-dry-run] [-exact]` | Run pending actions | Yes |
+| `molt plan --json [-bundle DIR] [-only a,b] [-exact] [-save]` | List actions. With `-save`, also write the plan to `plans/` in the bundle and return `plan_id` and `plan_file` | Writes the bundle folder only, and only with `-save` |
+| `molt apply --json --yes [-bundle DIR] [-only a,b] [-dry-run] [-exact] [PLAN_ID]` | Run pending actions. With a plan ID, run exactly that saved plan (`-only` and `-exact` come from the plan) | Yes |
 | `molt plugins list --json` | List plugins | No |
 | `molt plugins test FILE --json [--fixtures DIR]` | Check a plugin, on this machine or against fixture machines | No |
 | `molt plugins search [QUERY] --json` | Search registries | No |
@@ -46,7 +46,9 @@ On failure:
 { "schema": "molt.error.v1", "ok": false, "error": { "code": "usage", "message": "..." } }
 ```
 
-Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
+Error codes: `usage`, `error`, `canceled`, and `plan_drifted` (a saved plan no longer matches the bundle or machine; nothing was changed).
+
+Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.planfile.v1` (the saved plan file, see [docs/PLAN_ARTIFACTS.md](docs/PLAN_ARTIFACTS.md)), `molt.apply.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
 
 ### Exit codes
 
@@ -64,8 +66,8 @@ Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.apply.v1`, `mol
 molt scan --json > scan.json                      # old machine
 molt doctor --json -bundle molt-bundle            # exit 3 means fix errors first
 # copy molt-bundle to the new machine
-molt plan --json                                  # new machine; show the user
-molt apply --json --yes                           # after the user approves
+molt plan --json -save                            # new machine; show the user, note plan_id
+molt apply --json --yes plan-7f3a91c2             # after the user approves that plan
 ```
 
 ## Working on this repository

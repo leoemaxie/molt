@@ -48,6 +48,12 @@ func (e usageError) Error() string { return e.msg }
 
 func usagef(format string, a ...any) error { return usageError{fmt.Sprintf(format, a...)} }
 
+// codedError is a failure with its own machine readable code in the
+// molt.error.v1 body, for callers that act on the reason.
+type codedError struct{ code, msg string }
+
+func (e codedError) Error() string { return e.msg }
+
 // exitError carries a non-zero exit code that is not a failure message.
 type exitError struct{ code int }
 
@@ -199,6 +205,11 @@ func (a *app) fail(err error) int {
 
 	if errors.Is(err, context.Canceled) {
 		kind = "canceled"
+	}
+
+	var ce codedError
+	if errors.As(err, &ce) {
+		kind = ce.code
 	}
 
 	if a.g.json {
