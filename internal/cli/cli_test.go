@@ -34,6 +34,13 @@ func isolate(t *testing.T) string {
 		t.Skip("end to end test uses a fake Unix home")
 	}
 
+	// The go tool, when a test runs it, writes telemetry under the home
+	// folder asynchronously, which can race the temporary folder's removal.
+	// Keep that folder where it was.
+	if cfg, err := os.UserConfigDir(); err == nil {
+		t.Setenv("GOTELEMETRYDIR", filepath.Join(cfg, "go", "telemetry"))
+	}
+
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
