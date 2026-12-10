@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/leoemaxie/molt/internal/engine"
@@ -117,7 +116,7 @@ func planCommand() command {
 						run += " " + out.PlanID
 					}
 
-					fmt.Fprintf(a.stdout, "\nRun %s to carry out the %d pending steps.\n", a.style.Cyan(run), n)
+					fmt.Fprintf(a.stdout, "\nRun %s to carry out the %d %s.\n", a.style.Cyan(run), n, plural(n, "step", "steps"))
 				}
 
 				if out.PlanFile != "" {
@@ -127,59 +126,5 @@ func planCommand() command {
 				return nil
 			}
 		},
-	}
-}
-
-func (a *app) printPlan(plan *planner.Plan) {
-	s := a.style
-	for _, w := range plan.Warnings {
-		fmt.Fprintf(a.stderr, "%s %s\n", s.Yellow("warning:"), w)
-	}
-
-	groups := []struct {
-		status pluginapi.ActionStatus
-		title  string
-	}{
-		{pluginapi.StatusPending, "Will run"},
-		{pluginapi.StatusManual, "Needs you"},
-		{pluginapi.StatusSatisfied, "Already here"},
-	}
-	for _, g := range groups {
-		var list []pluginapi.Action
-
-		for _, act := range plan.Actions {
-			if act.Status == g.status {
-				list = append(list, act)
-			}
-		}
-
-		if len(list) == 0 {
-			continue
-		}
-
-		fmt.Fprintf(a.stdout, "\n%s (%d)\n", s.Bold(g.title), len(list))
-
-		if g.status == pluginapi.StatusSatisfied && !a.g.verbose {
-			fmt.Fprintln(a.stdout, s.Dim("  Use -verbose to list them."))
-
-			continue
-		}
-
-		for i, act := range list {
-			line := fmt.Sprintf("  %3d. %s %s", i+1, s.Dim("["+act.Plugin+"]"), act.Description)
-			if act.Elevated {
-				line += s.Yellow(" (admin)")
-			}
-
-			fmt.Fprintln(a.stdout, line)
-
-			if act.Reason != "" && g.status != pluginapi.StatusPending {
-				fmt.Fprintf(a.stdout, "        %s\n", s.Dim(act.Reason))
-			}
-
-			if a.g.verbose && len(act.Command) > 0 {
-				fmt.Fprintf(a.stdout, "        %s\n", s.Dim("$ "+strings.Join(act.Command, " ")))
-			}
-		}
 	}
 }

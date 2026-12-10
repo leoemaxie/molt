@@ -102,6 +102,7 @@ type app struct {
 	tty    bool // stdin and stdout are terminals
 
 	stream *streamWriter // non-nil with --json-stream
+	sym    term.Glyphs   // symbols for the terminal views
 }
 
 type command struct {
@@ -190,6 +191,8 @@ func (a *app) setup() {
 		a.g.json = true
 		a.stream = &streamWriter{w: a.stdout, now: time.Now}
 	}
+
+	a.sym = term.GlyphsFor(term.Unicode())
 
 	outFile, _ := a.stdout.(*os.File)
 	inFile, _ := a.stdin.(*os.File)

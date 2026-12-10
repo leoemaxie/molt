@@ -140,14 +140,28 @@ func applyCommand() command {
 
 				opts := engine.ApplyOptions{DryRun: *dryRun, JournalKey: engine.JournalKeyFor(data)}
 
+				var view applyView
+
 				switch {
 				case a.stream != nil:
 					eng.Observe, opts.Output = a.applyEvents, a.stepOutput
 				case !a.g.json:
-					eng.Observe = a.applyProgress
+					view = a.newApplyView(pending)
+					defer view.Close() // also on Ctrl-C: restores the cursor
+
+					eng.Observe = view.Observe
+					if view.WantsOutput() {
+						opts.Output = view.Output
+					}
 				}
 
+				started := time.Now()
+
 				res, err := eng.Apply(ctx, plan, opts)
+				if view != nil {
+					view.Close()
+				}
+
 				if err != nil {
 					return err
 				}
@@ -155,7 +169,7 @@ func applyCommand() command {
 				if a.g.json {
 					a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: res}, plan.Warnings)
 				} else {
-					a.printApplySummary(res, plan.Counts()[pluginapi.StatusManual], *dryRun)
+					a.printApplySummary(applyEnd{res: res, plan: plan, dryRun: *dryRun, took: time.Since(started), resume: resumeCommand(*bundle, planID)})
 				}
 
 				if res.Failed > 0 {
@@ -203,59 +217,6 @@ func (a *app) confirm(question string) bool {
 	}
 
 	return false
-}
-
-func (a *app) applyProgress(ev engine.Event) {
-	if ev.Action == nil {
-		return
-	}
-
-	prefix := a.style.Dim(fmt.Sprintf("[%d/%d]", ev.Index+1, ev.Total))
-	if ev.Kind == engine.ActionStarted {
-		fmt.Fprintf(a.stdout, "%s %s ... ", prefix, ev.Action.Description)
-
-		return
-	}
-
-	r := ev.Result
-	switch r.Outcome {
-	case executor.OutcomeDone:
-		fmt.Fprintf(a.stdout, "%s %s\n", a.style.Green("done"), a.style.Dim(r.Duration.Round(100*time.Millisecond).String()))
-
-		if r.Backup != "" {
-			fmt.Fprintf(a.stdout, "      %s\n", a.style.Dim("previous file kept at "+r.Backup))
-		}
-	case executor.OutcomeSkipped:
-		fmt.Fprintln(a.stdout, a.style.Dim("done in an earlier run"))
-	case executor.OutcomeDryRun:
-		fmt.Fprintln(a.stdout, a.style.Dim("dry run"))
-	case executor.OutcomeFailed:
-		fmt.Fprintf(a.stdout, "%s\n      %s\n", a.style.Red("failed"), strings.ReplaceAll(strings.TrimSpace(r.Error), "\n", "\n      "))
-	}
-}
-
-func (a *app) printApplySummary(res *executor.Result, manual int, dryRun bool) {
-	fmt.Fprintln(a.stdout)
-
-	if dryRun {
-		fmt.Fprintf(a.stdout, "Dry run: %d steps would run. Nothing changed.\n", len(res.Actions))
-
-		return
-	}
-
-	fmt.Fprintf(a.stdout, "%s %d done, %d failed, %d already done earlier.\n", a.style.Bold("Apply:"), res.Done, res.Failed, res.Skipped)
-
-	if res.Failed > 0 {
-		fmt.Fprintf(a.stdout, "Fix the failures above and run %s again; finished steps are skipped.\n", a.style.Cyan("molt apply"))
-	}
-
-	if manual > 0 {
-		fmt.Fprintf(a.stdout, "%d steps need you; see \"Needs you\" above.\n", manual)
-	}
-
-	if res.Journal != "" {
-		fmt.Fprintln(a.stdout, a.style.Dim("Journal: "+res.Journal))
-	}
 }
 
 // prepareAdmin gets ready for steps that need administrator rights. On
