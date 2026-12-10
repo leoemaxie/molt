@@ -35,13 +35,14 @@ func isolate(t *testing.T) string {
 	}
 
 	// The go tool, when a test runs it, writes telemetry under the home
-	// folder asynchronously, which can race the temporary folder's removal.
-	// Keep that folder where it was.
-	if cfg, err := os.UserConfigDir(); err == nil {
-		t.Setenv("GOTELEMETRYDIR", filepath.Join(cfg, "go", "telemetry"))
+	// folder asynchronously, which can race t.TempDir's removal on macOS.
+	// Remove the folder ourselves and ignore what is still being written.
+	home, err := os.MkdirTemp("", "molt-home")
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	home := t.TempDir()
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
