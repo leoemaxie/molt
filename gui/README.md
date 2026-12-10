@@ -4,6 +4,10 @@ For people who prefer not to use a terminal. Run `molt gui`; it opens your brows
 
 The code is in `internal/gui`: a small HTTP server (standard library only) with an embedded page (`internal/gui/web`, plain HTML, CSS and JavaScript, no build step, no network access).
 
+The page is split into small files: `css/` holds tokens, base styles, layout and components; `js/core/` holds the API client, DOM helpers, state, router and the application frame (sidebar, status strip, log, theme and the `Ctrl+K` command palette); `js/views/` holds one file per screen. Views register by name and move with `go("name")`, so they never import each other. JavaScript uses native ES modules, so nothing needs bundling. Rebuild the binary after changing a file, because the files are embedded.
+
+Format and lint the page with `make fmt-web` and `make lint-web` (Prettier and oxlint, installed through pnpm from `package.json`).
+
 ## Screens
 
 On the old computer: **Scan**, **Health check** (doctor findings as plain language cards), **Choose** (a checklist grouped by plugin, saved to the bundle as you tick), **Done** (where the bundle is and what to do next).

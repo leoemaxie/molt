@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed in the interface
+
+- The GUI is now a workbench: a sidebar with both flows and their progress, a breadcrumb, a sticky action bar, and a status strip with a log drawer. Items, findings and plan steps are filterable tables. Added a `Ctrl+K` command palette and a light, dark or system theme switch.
+- The page is split into ES modules and four stylesheets, formatted with Prettier and checked with oxlint (`make fmt-web`, `make lint-web`).
+- Fixed the version showing as `vv0.0.0`, "undefined items" and "1 items" in scan progress, and long plugin errors filling the page; they now show one line with the full text under Details. The "different operating system" notice now matches what Molt does.
+
 ### Added for moves between operating systems (v3)
 
 - Moves between any two of Windows, macOS and Linux. Planning translates packages through a catalog of about 160 developer tools (winget `Git.Git` becomes apt `git` or brew `git`), puts captured files in the new system's folders, rewrites home folder paths in environment values both ways, and moves repositories outside the home folder under it. What cannot move is listed with the reason; Windows runtimes and drivers are skipped, and packages the catalog does not know are grouped into one step per manager.

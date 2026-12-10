@@ -1,0 +1,50 @@
+/* Design tokens. One value per token: light-dark() picks the right one, and
+   data-theme on <html> overrides the operating system's choice. */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f6f7f9, #0d1117);
+  --surface: light-dark(#ffffff, #151a21);
+  --surface-2: light-dark(#f0f2f5, #1b212a);
+  --surface-3: light-dark(#e8ebf0, #232a35);
+  --text: light-dark(#161b22, #e6edf3);
+  --muted: light-dark(#5b6572, #8b98a8);
+  --line: light-dark(#e1e5ea, #262d38);
+  --line-strong: light-dark(#c8ced6, #394352);
+
+  --accent: light-dark(#1f6feb, #4c9aff);
+  --accent-hover: light-dark(#1a5fcb, #70b0ff);
+  --accent-soft: light-dark(#e7f0fe, #14233b);
+  --accent-text: light-dark(#ffffff, #06111f);
+
+  --ok: light-dark(#17803d, #4cc782);
+  --warn: light-dark(#9a5b00, #e8b04a);
+  --err: light-dark(#c4281c, #ff8479);
+  --info: light-dark(#1f6feb, #4c9aff);
+  --ok-bg: light-dark(#e8f6ee, #11271c);
+  --warn-bg: light-dark(#fff5e0, #2a2110);
+  --err-bg: light-dark(#fdecea, #2d1513);
+  --info-bg: light-dark(#e7f0fe, #14233b);
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow-lg: 0 16px 40px light-dark(rgb(16 24 40 / 0.2), rgb(0 0 0 / 0.6));
+
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

@@ -1,52 +1,89 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light dark" />
-        <meta name="molt-token" content="" />
-        <title>Molt</title>
-        <link rel="icon" href="data:," />
-        <link rel="stylesheet" href="style.css" />
-    </head>
-    <body>
-        <header class="top">
-            <div class="top-in">
-                <div class="brand">
-                    <svg
-                        class="logo"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M4 7h13l-3-3" />
-                        <path d="M20 17H7l3 3" />
-                    </svg>
-                    <span class="name">Molt</span>
-                </div>
-                <div id="machine"></div>
-            </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="molt-token" content="" />
+    <title>Molt</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="brand">
+          <svg
+            class="logo"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 7h13l-3-3" />
+            <path d="M20 17H7l3 3" />
+          </svg>
+          <span>Molt</span>
+        </div>
+        <nav id="nav" class="nav" aria-label="Progress"></nav>
+        <div class="side-foot">
+          <button id="paletteBtn" class="link" type="button">
+            <span>Commands</span><kbd>Ctrl K</kbd>
+          </button>
+          <button id="pluginsBtn" class="link" type="button"></button>
+          <button id="themeBtn" class="link" type="button"></button>
+        </div>
+      </aside>
+
+      <div class="col">
+        <header class="topbar">
+          <div id="crumb" class="crumb"></div>
+          <div class="top-right"><div id="machine"></div></div>
         </header>
-        <nav id="steps" class="steps" aria-label="Progress"></nav>
         <main id="view" tabindex="-1"></main>
-        <footer class="foot">
-            <div class="foot-in">
-                <span class="muted">Everything stays on this computer.</span>
-                <button id="pluginsBtn" class="link" type="button"></button>
-            </div>
+        <div id="actions" class="actions" hidden></div>
+        <footer class="status">
+          <span class="status-text"
+            ><span id="dot" class="dot"></span><span id="statusText">Ready</span></span
+          >
+          <button id="logBtn" class="link" type="button" style="width: auto">Log</button>
         </footer>
-        <dialog id="pluginsDlg">
-            <form method="dialog">
-                <h2>Plugins</h2>
-                <div id="pluginsList"></div>
-                <button class="btn">Close</button>
-            </form>
-        </dialog>
-        <div id="toast" role="status" aria-live="polite"></div>
-        <script src="app.js"></script>
-    </body>
+      </div>
+    </div>
+
+    <dialog id="pluginsDlg">
+      <form method="dialog">
+        <h2>Plugins</h2>
+        <div id="pluginsList"></div>
+        <button class="btn">Close</button>
+      </form>
+    </dialog>
+
+    <dialog id="paletteDlg" aria-label="Commands">
+      <input
+        id="paletteInput"
+        type="text"
+        placeholder="Type a command"
+        spellcheck="false"
+      />
+      <ul id="paletteList" role="listbox"></ul>
+    </dialog>
+
+    <dialog id="logDlg">
+      <form method="dialog">
+        <h2>Log</h2>
+        <pre id="logOut"></pre>
+        <button class="btn">Close</button>
+      </form>
+    </dialog>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="js/main.js"></script>
+  </body>
 </html>

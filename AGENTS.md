@@ -72,6 +72,7 @@ molt apply --json --yes                           # after the user approves
 
 - Go 1.24 or later. The only third party dependency is `github.com/pelletier/go-toml/v2`. Do not add dependencies without a strong reason.
 - Layout: `pkg/` is public API (`manifest`, `pluginapi`); `internal/` is everything else. See `docs/ARCHITECTURE.md`.
+- The GUI page (`internal/gui/web`) is plain ES modules with no build step. After changing it run `make fmt-web` and `make lint-web`, and rebuild the binary because the files are embedded.
 - Before you finish: `gofmt -l .` prints nothing, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -race ./...` all pass.
 - Plugins never change the machine. They return `pluginapi.Action` values; only `internal/executor` executes.
 - Never write secret values to a manifest, a bundle, a log or a test fixture. Use `internal/secrets` and the `plugin.Env.Capture` helper, which refuses files that hold secrets.
