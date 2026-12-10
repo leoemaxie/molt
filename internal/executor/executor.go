@@ -22,6 +22,7 @@ import (
 	"github.com/leoemaxie/molt/internal/journal"
 	"github.com/leoemaxie/molt/internal/platform"
 	"github.com/leoemaxie/molt/internal/plugin"
+	"github.com/leoemaxie/molt/internal/runner"
 	"github.com/leoemaxie/molt/pkg/pluginapi"
 )
 
@@ -68,6 +69,9 @@ type Options struct {
 	Journal       *journal.Journal
 	ActionTimeout time.Duration // per action; default 30 minutes
 	Observe       func(Event)
+	// Output, when set, receives each line a step's commands print, while
+	// they run. It may be called from several goroutines at once.
+	Output func(actionID, stream, line string)
 }
 
 // Run executes the pending actions in order.
@@ -115,6 +119,11 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 			}
 
 			actx, cancel := context.WithTimeout(ctx, opts.ActionTimeout)
+			if opts.Output != nil {
+				id := a.ID
+				actx = runner.WithOutput(actx, func(stream, line string) { opts.Output(id, stream, line) })
+			}
+
 			backup, err := do(actx, env, a)
 
 			cancel()

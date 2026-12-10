@@ -32,13 +32,21 @@ type planData struct {
 	PlanFile string                         `json:"plan_file,omitempty"` // with -save
 }
 
+// noBundle is the error for a bundle that is not where it was looked for.
+func noBundle(path string) error {
+	return codedError{
+		code: "error", reason: "no_bundle",
+		msg: fmt.Sprintf("no bundle at %s; run \"molt scan\" on the old machine and copy the %s folder here", path, defaultBundle),
+	}
+}
+
 // loadPlan reads a bundle and plans it on this machine.
 func (a *app) loadPlan(ctx context.Context, bundle, only string, exact bool) (*engine.Engine, *planner.Plan, []byte, string, error) {
 	dir, path := resolveBundle(bundle)
 
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil, "", fmt.Errorf("no bundle at %s; run \"molt scan\" on the old machine and copy the %s folder here", path, defaultBundle)
+		return nil, nil, nil, "", noBundle(path)
 	}
 
 	if err != nil {

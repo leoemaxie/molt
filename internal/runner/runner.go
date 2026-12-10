@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -82,6 +83,15 @@ func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, err
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+
+	if fn := sinkFrom(ctx); fn != nil {
+		out, errs := &teeLines{stream: StreamStdout, fn: fn}, &teeLines{stream: StreamStderr, fn: fn}
+		cmd.Stdout, cmd.Stderr = io.MultiWriter(&stdout, out), io.MultiWriter(&stderr, errs)
+
+		defer out.close()
+		defer errs.close()
+	}
+
 	cmd.WaitDelay = 5 * time.Second
 	// Output is captured, so an interactive prompt would block forever.
 	// Make Git fail instead of prompting for credentials.

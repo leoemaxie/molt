@@ -262,6 +262,9 @@ type ApplyOptions struct {
 	// JournalKey identifies the manifest, so each manifest resumes from its
 	// own journal. Use JournalKeyFor.
 	JournalKey string
+	// Output, when set, receives each line a step's commands print while
+	// they run. It may be called from several goroutines at once.
+	Output func(actionID, stream, line string)
 }
 
 // JournalKeyFor derives a journal key from manifest bytes.
@@ -289,6 +292,7 @@ func (e *Engine) Apply(ctx context.Context, plan *planner.Plan, opts ApplyOption
 	return executor.Run(ctx, e.Env, plan.Actions, executor.Options{
 		DryRun:  opts.DryRun,
 		Journal: j,
+		Output:  opts.Output,
 		Observe: func(ev executor.Event) {
 			a := ev.Action
 

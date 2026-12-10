@@ -9,8 +9,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	iofs "io/fs"
 	"os"
 
 	"github.com/leoemaxie/molt/internal/engine"
@@ -51,6 +53,10 @@ func doctorCommand() command {
 
 					var err error
 					if m, err = manifest.Load(path); err != nil {
+						if errors.Is(err, iofs.ErrNotExist) {
+							return noBundle(path)
+						}
+
 						return err
 					}
 

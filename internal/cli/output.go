@@ -22,9 +22,14 @@ type envelope struct {
 	Error    *errorBody `json:"error,omitempty"`
 }
 
+// errorBody describes a failure. Code is coarse and stable. Reason, when
+// present, is a finer stable slug an agent can branch on, and Next is the
+// exact command to run to continue. See docs/EVENT_STREAM.md.
 type errorBody struct {
 	Code    string `json:"code"`
+	Reason  string `json:"reason,omitempty"`
 	Message string `json:"message"`
+	Next    string `json:"next,omitempty"`
 }
 
 func writeJSON(w io.Writer, v any) {
@@ -34,6 +39,18 @@ func writeJSON(w io.Writer, v any) {
 	_ = enc.Encode(v)
 }
 
+// write prints a final JSON document: indented for --json, one line for
+// --json-stream.
+func (a *app) write(v any) {
+	if a.stream != nil {
+		a.stream.final(v)
+
+		return
+	}
+
+	writeJSON(a.stdout, v)
+}
+
 func (a *app) emitJSON(schema string, data any, warnings []string) {
-	writeJSON(a.stdout, envelope{Schema: schema, OK: true, Data: data, Warnings: warnings})
+	a.write(envelope{Schema: schema, OK: true, Data: data, Warnings: warnings})
 }

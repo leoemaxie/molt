@@ -47,6 +47,26 @@ type File struct {
 	Warnings []string           `json:"warnings,omitempty"`
 }
 
+// Reasons carried by Error, stable so callers can branch on them.
+const (
+	ReasonNotFound = "plan_not_found"
+	ReasonInvalid  = "plan_invalid"
+)
+
+// Error is a failure to load a saved plan. Reason is one of the Reason
+// constants.
+type Error struct{ Reason, Msg string }
+
+func (e *Error) Error() string { return e.Msg }
+
+func notFound(format string, a ...any) error {
+	return &Error{ReasonNotFound, fmt.Sprintf(format, a...)}
+}
+
+func invalid(format string, a ...any) error {
+	return &Error{ReasonInvalid, fmt.Sprintf(format, a...)}
+}
+
 // ValidID reports whether s looks like a plan ID. It keeps an ID from being
 // used to reach files outside the plans folder.
 func ValidID(s string) bool { return idPattern.MatchString(s) }
@@ -138,14 +158,14 @@ func Save(bundleDir string, f *File) (string, error) {
 // edited by hand or damaged is refused.
 func Load(bundleDir, id string) (*File, error) {
 	if !ValidID(id) {
-		return nil, fmt.Errorf("%q is not a plan ID; they look like plan-7f3a91c2", id)
+		return nil, invalid("%q is not a plan ID; they look like plan-7f3a91c2", id)
 	}
 
 	path := Path(bundleDir, id)
 
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("no saved plan %s in %s; run \"molt plan -save\" to make one", id, filepath.Join(bundleDir, Dir))
+		return nil, notFound("no saved plan %s in %s; run \"molt plan -save\" to make one", id, filepath.Join(bundleDir, Dir))
 	}
 
 	if err != nil {
@@ -154,15 +174,15 @@ func Load(bundleDir, id string) (*File, error) {
 
 	var f File
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, invalid("%s: %v", path, err)
 	}
 
 	if f.Schema != Schema {
-		return nil, fmt.Errorf("%s: unknown schema %q", path, f.Schema)
+		return nil, invalid("%s: unknown schema %q", path, f.Schema)
 	}
 
 	if f.ID != id || f.computeID() != id {
-		return nil, fmt.Errorf("%s was changed after it was saved (its content does not match %s); run \"molt plan -save\" again", path, id)
+		return nil, invalid("%s was changed after it was saved (its content does not match %s); run \"molt plan -save\" again", path, id)
 	}
 
 	return &f, nil

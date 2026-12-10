@@ -80,6 +80,29 @@ func Scan(data []byte) []Match {
 	return out
 }
 
+// Redact hides what Scan would report in one line of text, for output that
+// leaves the machine such as an event stream. It is best effort: a secret the
+// rules do not recognize passes through.
+func Redact(s string) string {
+	for _, r := range rules {
+		s = r.re.ReplaceAllStringFunc(s, func(m string) string {
+			sub := r.re.FindStringSubmatch(m)
+			if sub == nil {
+				return m
+			}
+
+			secret := sub[r.group]
+			if secret == "" || r.entropy > 0 && (Entropy(secret) < r.entropy || looksLikePlaceholder(secret)) {
+				return m
+			}
+
+			return strings.Replace(m, secret, "[redacted]", 1)
+		})
+	}
+
+	return s
+}
+
 // LooksSecret reports whether a single value (an environment variable, for
 // example) looks like a credential.
 func LooksSecret(name, value string) bool {

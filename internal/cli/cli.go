@@ -50,7 +50,13 @@ func usagef(format string, a ...any) error { return usageError{fmt.Sprintf(forma
 
 // codedError is a failure with its own machine readable code in the
 // molt.error.v1 body, for callers that act on the reason.
-type codedError struct{ code, msg string }
+//
+// reason is a finer stable slug, next the command to run to continue, and
+// exit overrides the exit code (zero means ExitError).
+type codedError struct {
+	code, reason, next, msg string
+	exit                    int
+}
 
 func (e codedError) Error() string { return e.msg }
 
@@ -62,6 +68,7 @@ func (e exitError) Error() string { return fmt.Sprintf("exit %d", e.code) }
 // globals are flags every command accepts.
 type globals struct {
 	json      bool
+	stream    bool
 	verbose   bool
 	noColor   bool
 	pluginDir stringList
@@ -78,6 +85,7 @@ func (s *stringList) Set(v string) error {
 
 func (g *globals) register(fs *flag.FlagSet) {
 	fs.BoolVar(&g.json, "json", false, "print one JSON document to stdout (for scripts and agents)")
+	fs.BoolVar(&g.stream, "json-stream", false, "print progress as one JSON event per line, then the result (implies -json)")
 	fs.BoolVar(&g.verbose, "verbose", false, "show commands and debug logs")
 	fs.BoolVar(&g.noColor, "no-color", false, "disable color")
 	fs.Var(&g.pluginDir, "plugin-dir", "extra plugin directory (repeatable)")
@@ -92,6 +100,8 @@ type app struct {
 	style  term.Style
 	log    *slog.Logger
 	tty    bool // stdin and stdout are terminals
+
+	stream *streamWriter // non-nil with --json-stream
 }
 
 type command struct {
@@ -176,6 +186,11 @@ func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, st
 }
 
 func (a *app) setup() {
+	if a.g.stream {
+		a.g.json = true
+		a.stream = &streamWriter{w: a.stdout, now: time.Now}
+	}
+
 	outFile, _ := a.stdout.(*os.File)
 	inFile, _ := a.stdin.(*os.File)
 	a.tty = outFile != nil && inFile != nil && term.IsTerminal(outFile) && term.IsTerminal(inFile)
@@ -207,15 +222,24 @@ func (a *app) fail(err error) int {
 		kind = "canceled"
 	}
 
+	var reason, next string
+
 	var ce codedError
 	if errors.As(err, &ce) {
-		kind = ce.code
+		kind, reason, next = ce.code, ce.reason, ce.next
+		if ce.exit != 0 {
+			code = ce.exit
+		}
 	}
 
 	if a.g.json {
-		writeJSON(a.stdout, envelope{Schema: "molt.error.v1", OK: false, Error: &errorBody{Code: kind, Message: err.Error()}})
+		a.write(envelope{Schema: "molt.error.v1", OK: false, Error: &errorBody{Code: kind, Reason: reason, Message: err.Error(), Next: next}})
 	} else {
 		fmt.Fprintf(a.stderr, "%s %v\n", a.style.Red("error:"), err)
+
+		if next != "" {
+			fmt.Fprintf(a.stderr, "%s %s\n", a.style.Dim("Next:"), a.style.Cyan(next))
+		}
 	}
 
 	return code
@@ -244,6 +268,12 @@ func (a *app) engine(ctx context.Context, bundleDir string) (*engine.Engine, err
 }
 
 func (a *app) progress(ev engine.Event) {
+	if a.stream != nil {
+		a.pluginEvents(ev)
+
+		return
+	}
+
 	if a.g.json || !a.g.verbose && ev.Kind == engine.PluginSkipped {
 		return
 	}
@@ -281,7 +311,8 @@ Other:
   schema    Print the JSON Schema of the manifest
   version   Print the version
 
-Every command accepts --json for scripts and agents. See AGENTS.md.
+Every command accepts --json for scripts and agents, and --json-stream for
+progress as it happens, one JSON event per line. See AGENTS.md.
 Run "molt <command> -h" for a command's flags.
 `)
 }

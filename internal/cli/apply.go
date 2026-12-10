@@ -10,6 +10,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -67,6 +68,11 @@ func applyCommand() command {
 
 					var err error
 					if saved, err = planfile.Load(dir, planID); err != nil {
+						var pe *planfile.Error
+						if errors.As(err, &pe) {
+							return codedError{code: "error", reason: pe.Reason, next: savePlanCommand(*bundle), msg: pe.Msg}
+						}
+
 						return err
 					}
 
@@ -80,8 +86,11 @@ func applyCommand() command {
 
 				if saved != nil {
 					if drift := saved.Drift(data, eng.Env.Platform.OS(), plan.Actions); len(drift) > 0 {
-						return codedError{"plan_drifted", fmt.Sprintf("%s no longer matches this machine:\n  - %s\nNothing was changed. Run \"molt plan -save\" to review the current plan.",
-							planID, strings.Join(drift, "\n  - "))}
+						return codedError{
+							code: "plan_drifted", reason: "plan_drifted", next: savePlanCommand(*bundle),
+							msg: fmt.Sprintf("%s no longer matches this machine:\n  - %s\nNothing was changed. Run \"molt plan -save\" to review the current plan.",
+								planID, strings.Join(drift, "\n  - ")),
+						}
 					}
 				}
 
@@ -92,6 +101,8 @@ func applyCommand() command {
 				}
 
 				if pending == 0 {
+					a.announceApply(dir, planID, *dryRun, plan.Actions)
+
 					if a.g.json {
 						a.emitJSON("molt.apply.v1", applyData{Bundle: dir, PlanID: planID, DryRun: *dryRun, Result: &executor.Result{}}, plan.Warnings)
 					} else {
@@ -103,7 +114,15 @@ func applyCommand() command {
 
 				if !*yes && !*dryRun {
 					if a.g.json || !a.tty {
-						return usagef("apply needs -yes when not run in an interactive terminal")
+						next := ""
+						if planID == "" {
+							next = savePlanCommand(*bundle)
+						}
+
+						return codedError{
+							code: "usage", reason: "approval_required", next: next, exit: ExitUsage,
+							msg: "apply needs -yes when not run in an interactive terminal",
+						}
 					}
 
 					if !a.confirm(fmt.Sprintf("Run %d steps?", pending)) {
@@ -117,11 +136,18 @@ func applyCommand() command {
 					a.prepareAdmin(eng.Env.Platform.OS())
 				}
 
-				if !a.g.json {
+				a.announceApply(dir, planID, *dryRun, plan.Actions)
+
+				opts := engine.ApplyOptions{DryRun: *dryRun, JournalKey: engine.JournalKeyFor(data)}
+
+				switch {
+				case a.stream != nil:
+					eng.Observe, opts.Output = a.applyEvents, a.stepOutput
+				case !a.g.json:
 					eng.Observe = a.applyProgress
 				}
 
-				res, err := eng.Apply(ctx, plan, engine.ApplyOptions{DryRun: *dryRun, JournalKey: engine.JournalKeyFor(data)})
+				res, err := eng.Apply(ctx, plan, opts)
 				if err != nil {
 					return err
 				}
@@ -140,6 +166,21 @@ func applyCommand() command {
 			}
 		},
 	}
+}
+
+// savePlanCommand is the command that makes a fresh saved plan for bundle,
+// ready to print as a next step.
+func savePlanCommand(bundle string) string {
+	cmd := "molt plan -save"
+	if bundle == defaultBundle {
+		return cmd
+	}
+
+	if strings.ContainsAny(bundle, " \t") {
+		bundle = `"` + bundle + `"`
+	}
+
+	return cmd + " -bundle " + bundle
 }
 
 func needsAdmin(actions []pluginapi.Action) bool {
