@@ -38,4 +38,6 @@ The event stream and structured errors ([EVENT_STREAM.md](EVENT_STREAM.md)) were
 
 Manual steps ([MANUAL_STEPS.md](MANUAL_STEPS.md)) were additive: the `molt verify` and `molt done` commands with their schemas `molt.verify.v1` and `molt.done.v1`, an optional `manual` array on `molt.apply.v1`, optional `manual_done`, `how_to_verify` and `mark_done` fields on two events, and the error reasons `no_manual_steps` and `unknown_step`. `molt.plan.v1` is unchanged.
 
+`result.actions` in `molt.apply.v1` is now `[]` instead of `null` when nothing ran. It was always documented as a list, so this repairs readers that loop over it; no field changed type.
+
 Saved plans ([PLAN_ARTIFACTS.md](PLAN_ARTIFACTS.md)) were also additive: the `molt.planfile.v1` schema, the optional `plan_id` and `plan_file` fields on `molt.plan.v1`, the optional `plan_id` field on `molt.apply.v1`, the `-save` flag, an optional plan ID argument to `apply`, and the error code `plan_drifted`. Exit codes did not change.

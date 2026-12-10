@@ -9,6 +9,7 @@ package executor
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +47,28 @@ func TestOutputReachesTheCallbackWithTheActionID(t *testing.T) {
 
 	if len(lines) != 1 || !strings.HasPrefix(lines[0], "act1/stdout/go version") {
 		t.Fatalf("output = %q", lines)
+	}
+}
+
+// A bundle that is only manual steps runs nothing. Its result must hold an
+// empty list, because the GUI and scripts loop over it, and null breaks them.
+func TestRunWithNothingToDoReportsAnEmptyList(t *testing.T) {
+	env, _, _ := plugintest.Env(t, "linux")
+
+	res, err := Run(context.Background(), env, []pluginapi.Action{
+		{ID: "m", Type: pluginapi.ActionManual, Status: pluginapi.StatusManual, Description: "do it yourself"},
+	}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(b), `"actions":[]`) {
+		t.Errorf("got %s", b)
 	}
 }
 

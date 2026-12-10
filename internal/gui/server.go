@@ -56,6 +56,8 @@ type Server struct {
 	token string
 	ctx   context.Context
 
+	manualMu sync.Mutex // serializes reads and writes of the manual steps file
+
 	mu    sync.Mutex
 	jobs  map[string]*job
 	busy  string      // id of the running job, if any
@@ -118,6 +120,9 @@ func (s *Server) routes(native bool) http.Handler {
 	api("PUT /api/bundle/selection", s.handleSelection)
 	api("GET /api/doctor", s.handleDoctor)
 	api("GET /api/plan", s.handlePlan)
+	api("GET /api/manual", s.handleManual)
+	api("POST /api/manual/verify", s.handleManualVerify)
+	api("POST /api/manual/done", s.handleManualDone)
 	api("POST /api/scan", s.handleScan)
 	api("POST /api/apply", s.handleApply)
 	api("GET /api/share", s.handleShareStatus)
@@ -609,6 +614,10 @@ func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
 		plan, err := eng.Plan(ctx, m, planner.Options{})
 		if err != nil {
 			return nil, err
+		}
+
+		if !req.DryRun {
+			s.recordManual(eng, data, plan.Actions)
 		}
 
 		res, err := eng.Apply(ctx, plan, engine.ApplyOptions{DryRun: req.DryRun, JournalKey: engine.JournalKeyFor(data)})

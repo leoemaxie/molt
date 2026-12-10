@@ -80,7 +80,9 @@ func Run(ctx context.Context, env *plugin.Env, actions []pluginapi.Action, opts 
 		opts.ActionTimeout = 30 * time.Minute
 	}
 
-	res := &Result{}
+	// A run with nothing to do reports an empty list, not null, so readers
+	// can loop over it.
+	res := &Result{Actions: []ActionResult{}}
 	if opts.Journal != nil {
 		res.Journal = opts.Journal.Path()
 	}

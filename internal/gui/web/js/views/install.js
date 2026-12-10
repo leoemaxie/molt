@@ -3,7 +3,7 @@ import { h, plural } from "../core/dom.js";
 import { go, route } from "../core/router.js";
 import { actions, log, setStatus, setStep, show } from "../core/shell.js";
 import { state } from "../core/state.js";
-import { planUrl } from "./review.js";
+import { manualChecklist } from "./manual.js";
 
 async function installView(dry = false) {
   setStep("new", 2);
@@ -113,13 +113,8 @@ async function installView(dry = false) {
 
 async function finishView(r, dry) {
   const res = r.result;
+  res.actions ??= []; // older servers send null when nothing ran
   const failed = res.actions.filter((a) => a.outcome === "failed");
-  let manual = [];
-  try {
-    manual = (await api("GET", planUrl())).actions.filter((a) => a.status === "manual");
-  } catch {
-    /* the summary remains valid */
-  }
   setStatus(
     dry
       ? "Practice run finished"
@@ -146,7 +141,9 @@ async function finishView(r, dry) {
             { class: "chip info" },
             `${res.actions.length} steps would run, nothing was changed`,
           )
-        : h("span", { class: "chip ok" }, `${res.done} done`),
+        : res.actions.length === 0
+          ? h("span", { class: "chip info" }, "Nothing needed installing")
+          : h("span", { class: "chip ok" }, `${res.done} done`),
       res.skipped > 0 && h("span", { class: "chip info" }, `${res.skipped} already done`),
       failed.length > 0 && h("span", { class: "chip error" }, `${failed.length} failed`),
     ),
@@ -162,26 +159,8 @@ async function finishView(r, dry) {
         ),
       ),
     ],
-    manual.length > 0 && [
-      h("h2", {}, "Still for you to do"),
-      h(
-        "ul",
-        { class: "plain" },
-        manual.map((a) =>
-          h(
-            "li",
-            {},
-            h("span", { class: "ico" }, "!"),
-            h(
-              "span",
-              {},
-              a.description,
-              a.reason && h("div", { class: "muted" }, a.reason),
-            ),
-          ),
-        ),
-      ),
-    ],
+    // A practice run changes nothing, so there is nothing to tick off yet.
+    manualChecklist({ readonly: dry }),
   );
   actions(
     h("button", { class: "btn", onclick: () => go("home") }, "Start over"),

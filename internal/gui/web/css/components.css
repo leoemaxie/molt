@@ -478,6 +478,47 @@ ul.plain li:last-child {
   color: var(--err);
 }
 
+/* Manual steps checklist (install finish screen) */
+.todo-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.todo-head h2 {
+  margin: var(--s5) 0 var(--s2);
+}
+
+.todo-head .btn {
+  margin-left: auto;
+}
+
+.todo label {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  flex: 1;
+  cursor: pointer;
+}
+
+.todo input[type="checkbox"] {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.todo input[type="checkbox"]:disabled {
+  cursor: default;
+}
+
+.todo .task {
+  margin-right: var(--s2);
+}
+
+.todo li.done .task {
+  color: var(--muted);
+}
+
 .time {
   margin-left: auto;
   font-family: var(--mono);
