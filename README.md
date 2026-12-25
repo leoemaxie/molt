@@ -1,7 +1,7 @@
 <h1 align="center">Molt</h1>
 
 <p align="center">
-  Move your developer environment to a new computer, and leave the mess behind.
+  Migrate your developer environment to a new machine without carrying over years of drift.
 </p>
 
 <p align="center">
@@ -11,118 +11,126 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
-Copying files is easy. Setting up a new machine is not. Runtimes, global packages, PATH edits, Git and SSH settings, editor extensions and cloned repositories pile up over the years, and nobody writes them down.
+Moving files to a new machine is straightforward; rebuilding a working development environment is not. Runtimes, global packages, `PATH` entries, Git and SSH configuration, editor extensions, and cloned repositories accumulate over years and are rarely documented.
 
-Molt does the writing down for you. It scans your old machine, saves what it finds as a readable file, warns you about problems, and rebuilds everything on the new machine from a plan you approve first.
+Molt reverse-engineers your existing setup into a readable, diffable TOML manifest, audits it for issues before you migrate, and reproduces it on the target machine from an explicit, reviewable execution plan.
 
 ```text
- Old machine                         New machine
- -----------                         -----------
- molt scan    ->   molt-bundle/  ->  molt plan    (preview, changes nothing)
- molt doctor       molt.toml         molt apply   (asks before it runs)
+ Source machine                       Target machine
+ --------------                       --------------
+ molt scan     ->  molt-bundle/   ->  molt plan    (preview; read-only)
+ molt doctor       molt.toml          molt apply   (executes after approval)
 ```
 
-Molt works between **any two of Windows, macOS and Linux**. See [Moving between operating systems](#moving-between-operating-systems).
+Molt supports migrations between **any pair of Windows, macOS, and Linux**. See [Cross-OS migrations](#cross-os-migrations).
 
 ## Quick start
 
-**1. Install.** Each release has binaries for Windows, macOS and Linux (amd64 and arm64), plus `.deb`, `.rpm` and `.apk` packages. Or build from source with Go 1.24 or later:
+### 1. Install
+
+Download a prebuilt binary (Windows, macOS, Linux; `amd64` and `arm64`) or `.deb`/`.rpm`/`.apk` package from GitHub Releases, or install from source with Go 1.24+:
 
 ```sh
 go install github.com/leoemaxie/molt/cmd/molt@latest
 ```
 
-Package manager channels (winget, Scoop, Homebrew) open with the first public release.
+Winget, Scoop, and Homebrew channels will be published with the first public release.
 
-**2. On the old machine,** scan and check:
-
-```sh
-molt scan                        # writes a folder called molt-bundle
-molt doctor -bundle molt-bundle  # lists problems to fix before you move
-```
-
-Open `molt-bundle/molt.toml` and set `include = false` on anything you do not want to take with you.
-
-**3. Copy `molt-bundle` to the new machine.** Use a USB drive, a cloud folder or Git, or [send it over Wi-Fi](#moving-over-wi-fi). Then:
+### 2. Scan and audit the source machine
 
 ```sh
-molt plan     # shows what would happen; changes nothing
-molt apply    # asks first; if something fails, run it again to resume
+molt scan                        # writes molt-bundle/molt.toml
+molt doctor -bundle molt-bundle  # flags issues to address before migrating
 ```
 
-Prefer a window to a terminal? Run `molt gui` and follow the pages in your browser. Everything stays on your computer.
+Review `molt-bundle/molt.toml` and set `include = false` on any item you want to leave behind.
 
-## What Molt moves
+### 3. Transfer and apply on the target machine
 
-| Area | What moves | How it comes back |
+Copy `molt-bundle/` via USB, cloud sync, Git, or [over your local network](#local-network-transfer), then run:
+
+```sh
+molt plan     # inspect proposed actions without modifying the machine
+molt apply    # prompts for approval; safe to re-run to resume after failures
+```
+
+Prefer a graphical workflow? Run `molt gui` to launch a local web interface backed by the same engine. All data stays on your machine.
+
+## What Molt migrates
+
+| Category | Captured | Restored via |
 | --- | --- | --- |
-| **Packages** | winget, Scoop, Homebrew, apt, dnf, pacman, zypper, Flatpak and snap packages you installed on purpose | The new machine's own package manager (Linux asks for `sudo` once) |
-| **Languages** | Node, Python, Go, Rust, Java, Ruby, PHP, .NET, Bun, Dart and their global packages | Runtimes through [mise](https://mise.jdx.dev), packages through their own tool |
-| **Git** | Global Git config | `git config --global` |
-| **SSH** | Config and known hosts | Files copied. Private keys are never copied; Molt reminds you to move them |
-| **Editor** | VS Code extensions, settings, keybindings and snippets | Extensions reinstalled, files copied |
-| **Shell** | bash, zsh, fish and PowerShell profiles, Windows Terminal, tmux, Vim | Files copied, old file kept as a backup |
-| **Environment** | User environment variables and PATH entries | Windows registry, or a file your shell profile loads on macOS and Linux |
-| **Repositories** | Your Git repositories, remotes and pinned toolchain versions | `git clone` |
+| **Packages** | Explicitly installed winget, Scoop, Homebrew, apt, dnf, pacman, zypper, Flatpak, and snap packages | Target OS package manager (`sudo` prompted once on Linux/macOS) |
+| **Languages** | Node, Python, Go, Rust, Java, Ruby, PHP, .NET, Bun, Dart, and global packages | Runtimes via [mise](https://mise.jdx.dev); global packages via native tooling |
+| **Git** | Global Git configuration | `git config --global` |
+| **SSH** | Config and `known_hosts` | File copy; private keys are never copied and appear as manual steps |
+| **Editor** | VS Code extensions, settings, keybindings, and snippets | Extension installs and config file copies |
+| **Shell** | bash, zsh, fish, and PowerShell profiles, Windows Terminal, tmux, Vim | File copy (existing files are backed up first) |
+| **Environment** | User environment variables and `PATH` entries | Windows Registry, or `~/.config/molt/env.sh` sourced by Unix shell profiles |
+| **Repositories** | Git repositories, remotes, and pinned toolchain versions | `git clone` |
 
-By default Molt installs the current version of each package. Add `-exact` to `plan` and `apply` to use the versions you had.
+By default, Molt installs current package versions on the target machine. Pass `-exact` to `plan` and `apply` to pin the recorded versions (falling back to latest if unavailable).
 
-Need something else? Add it as a [plugin](docs/PLUGINS.md), usually a single TOML file. Find plugins with `molt plugins search` and install one with `molt plugins install NAME`. Installed plugins are pinned by SHA-256, and signatures decide which ones Molt trusts.
+Need another tool or runtime? Add a [plugin](docs/PLUGINS.md)—most tools require only a single TOML file. Discover community plugins with `molt plugins search` and install them with `molt plugins install NAME`. Installed plugins are SHA-256 pinned in `plugins.lock` and verified against Ed25519 registry signatures.
 
-### Moving between operating systems
+### Cross-OS migrations
 
-`molt plan` translates your bundle for the new system. For example, winget `Git.Git` becomes apt `git` on Ubuntu or brew `git` on a Mac, VS Code settings go to the new system's folder, and `%USERPROFILE%\go` becomes `$HOME/go`. Translated actions say so, such as `(was winget Git.Git)`. Anything that only made sense on the old system is listed as a manual step with the reason. Nothing is dropped silently.
+`molt plan` automatically translates bundles across operating systems:
 
-Packages are matched through a [catalog](internal/catalog/packages.toml) of about 160 developer tools, checked weekly against the live package repositories. More in [docs/PLATFORMS.md](docs/PLATFORMS.md).
+- **Packages:** Mapped through a [catalog](internal/catalog/packages.toml) of ~160 developer tools verified weekly against live repositories (e.g., winget `Git.Git` translates to apt `git` on Ubuntu or Homebrew `git` on macOS). Translated steps note their origin, such as `(was winget Git.Git)`.
+- **Configs & paths:** Captured files land in native OS directories (e.g., VS Code settings map between `%APPDATA%\Code\User`, `~/.config/Code/User`, and `~/Library/Application Support/Code/User`), and home-relative environment variables translate bidirectionally (`%USERPROFILE%\go` ↔ `$HOME/go`).
+- **Unsupported items:** OS-specific items are never dropped silently; they appear as explicit manual steps with a clear reason.
 
-### Moving over Wi-Fi
+See [docs/PLATFORMS.md](docs/PLATFORMS.md) for details.
 
-No USB drive needed:
+### Local network transfer
 
-1. On the old computer, run `molt serve`. It prints a short code.
-2. On the new computer, run `molt pull CODE`. Molt finds the old computer on your network.
+Transfer your bundle and package caches directly over LAN without external storage:
+
+1. On the source machine, run `molt serve`. Molt prints a short pairing code.
+2. On the target machine, run `molt pull CODE`. Molt discovers the peer automatically.
 3. Run `molt plan` and `molt apply` as usual.
 
-The bundle and your package caches (npm, pip, Cargo, Go and more) copy over your own network. Every file is checked with SHA-256, so you do not download the same things twice. Add `-list` to see what is on offer first.
+Transfers use HTTPS pinned to the pairing code, verify every file by SHA-256, skip existing files, and support resume. Package caches (npm, pip, Cargo, Go, NuGet, Maven, Scoop) are placed in the target OS's native cache locations. Pass `-list` to inspect available shares first.
 
-## What Molt leaves behind
+## Pre-migration health checks
 
-Before you wipe the old machine, `molt doctor` points out:
+Before wiping your old machine, `molt doctor` flags:
 
-- work that exists only there: uncommitted changes, unpushed commits, repositories with no remote
-- runtimes past end of life, including versions pinned by a repository (`.nvmrc`, `go.mod`, `.python-version`)
-- PATH entries that point nowhere, duplicates, and tools installed twice
-- SSH keys without a passphrase
-- things you have not touched in over a year
+- **Local-only Git work:** uncommitted changes, unpushed commits, and repositories without remotes.
+- **End-of-life runtimes:** installed versions and repository-pinned versions (`.nvmrc`, `go.mod`, `.python-version`).
+- **Environment issues:** broken or duplicate `PATH` entries and duplicate tool installations.
+- **Security hygiene:** SSH private keys without a passphrase.
+- **Stale items:** tools or packages unused for over a year.
 
-**Secrets never travel.** Files that contain credentials stay out of the bundle. Molt records where they are and reminds you to move them yourself.
+**Secrets never enter a bundle.** Molt scans captured files for credentials, refuses to copy files containing secrets, and records only their paths as manual reminders. For encrypted `.env` migration, see the companion tool [spore](https://github.com/leoemaxie/spore).
 
-## For scripts and AI agents
+## Automation and AI agents
 
-Every command accepts `--json` and prints one JSON document with a stable `schema` field. Exit codes are fixed, and `apply` will not run without `--yes` outside a terminal. `molt schema` prints the manifest's JSON Schema. See [AGENTS.md](AGENTS.md).
+Every CLI command supports `--json` (single JSON document with a versioned `schema` field) and `--json-stream` (newline-delimited progress events). Exit codes are deterministic, `apply` requires `--yes` in non-interactive shells, and `molt schema` outputs the manifest JSON Schema. See [AGENTS.md](AGENTS.md).
 
-## How it works
+## Architecture
 
-Molt has a small core and three extension points: plugins, platform adapters and sources. The core knows nothing about any language or operating system; those parts teach it. Plugins only *propose* actions. Only the core changes your machine, and only after you approve the plan. The CLI and the desktop app (`molt gui`, or `molt-gui` in its own window) share one engine, so they behave the same way.
+Molt keeps its core minimal and delegates tool, runtime, and OS specifics to three extension points: **plugins**, **platform adapters**, and **transfer sources**. Plugins are strictly read-only—they propose `Action` values, and only the core executor mutates the machine after user approval. Both the CLI and desktop UI (`molt gui` / `molt-gui`) wrap the same Go engine.
 
-From 1.0 the manifest, plugin API and JSON output are stable.
+From v1.0 onward, the manifest schema, plugin API, and CLI JSON contracts are frozen and guarded by automated tests.
 
 ## Documentation
 
-| | |
+| Document | Description |
 | --- | --- |
-| [Architecture](docs/ARCHITECTURE.md) | How the core, plugins and platforms fit together |
-| [Writing plugins](docs/PLUGINS.md) | Add support for a new tool or language |
-| [Operating systems](docs/PLATFORMS.md) | How moves between systems work |
-| [Desktop app](gui/README.md) | The browser and native interfaces |
-| [Compatibility](docs/COMPATIBILITY.md) | What stays stable across releases |
-| [Roadmap](docs/ROADMAP.md) | What is built and what is next |
-| [Security](SECURITY.md) | How secrets and transfers are protected |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+| [Architecture](docs/ARCHITECTURE.md) | Core engine, extension points, and data flow |
+| [Writing plugins](docs/PLUGINS.md) | Authoring declarative TOML and executable JSON plugins |
+| [Operating systems](docs/PLATFORMS.md) | Cross-OS translation, package managers, and platform adapters |
+| [Desktop interface](gui/README.md) | Local web UI and native Wails desktop app |
+| [Compatibility](docs/COMPATIBILITY.md) | Versioning and stability guarantees |
+| [Roadmap](docs/ROADMAP.md) | Completed phases and remaining release gates |
+| [Security](SECURITY.md) | Threat model, secret handling, and transfer security |
+| [Changelog](CHANGELOG.md) | Release history |
 
 ## Contributing
 
-Plugins are the easiest way in: most languages and package managers need one TOML file and no Go code. Publish yours to the [plugin registry](https://github.com/leoemaxie/molt-registry). See [CONTRIBUTING.md](CONTRIBUTING.md).
+The easiest way to contribute is adding a declarative TOML plugin and fixture, or publishing to the [official plugin registry](https://github.com/leoemaxie/molt-registry). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

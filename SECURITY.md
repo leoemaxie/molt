@@ -1,43 +1,44 @@
 # Security
 
-Molt reads a developer's machine and can install software, so its safety rules are part of the design, not an afterthought.
+Molt inspects developer machines and executes installation commands. Its security boundaries are enforced in the core engine rather than left to convention.
 
 ## What Molt reads
 
-- Command output from package managers and tools (`winget export`, `npm ls`, `git config --global --list`).
-- User environment variables and PATH from the registry (Windows).
-- Configuration files it may capture (SSH config, shell profiles, VS Code settings).
-- The first part of SSH private keys, only to check whether they have a passphrase. Key contents are never stored or sent anywhere.
-- `.git/config` and `.git/HEAD` of repositories under the scanned folders.
+- Package manager and tool inventory output (e.g., `winget export`, `npm ls`, `git config --global --list`).
+- User environment variables and `PATH` entries.
+- Explicit configuration files eligible for capture (SSH config, shell profiles, VS Code settings).
+- SSH private key headers, solely to detect missing passphrases (key material is never stored or transmitted).
+- `.git/config` and `.git/HEAD` inside discovered repositories.
 
-## What Molt never does
+## Hard guarantees
 
-- Store secret values. Captured files are scanned for credentials; a file that holds one is not copied, and only its location is recorded. Environment variables and Git settings that look like credentials are recorded by name only.
-- Change the machine without a plan the user approved. `apply` asks first, and refuses to run without `--yes` when nobody is at a terminal.
-- Let plugins change the machine. Plugins return proposed actions; only the core executes them.
-- Send data anywhere. There is no telemetry and no account. Network access happens only through the package managers and `git clone` commands listed in the plan.
+- **No secrets in bundles:** Captured files are scanned for credentials (`internal/secrets`). Files containing suspected secrets are excluded and recorded only as location reminders. Credential-like environment variables and Git settings are recorded by name only.
+- **Explicit approval before mutation:** `apply` prompts before making changes and refuses to execute without `--yes` in non-interactive shells. Saved plan IDs (`molt plan -save`) verify that neither the bundle nor machine state drifted before execution.
+- **Read-only plugins:** Plugins only propose `Action` values. Only `internal/executor` mutates the host.
+- **Zero telemetry:** Molt has no accounts, analytics, or hosted services. Network access is limited to package managers, `git clone`, explicitly requested plugin registries, and opt-in LAN transfers.
 
-## Safety mechanisms
+## Execution safeguards
 
-- Copies keep any different existing file as `<file>.molt-backup-<time>`.
-- Bundle paths are validated so a manifest cannot write outside the bundle or read files outside it.
-- Commands run with deadlines, and Git runs with prompts disabled so nothing waits silently for input.
-- The journal records every action before and after it runs.
+- Replacing an existing config file creates a backup at `<file>.molt-backup-<timestamp>`.
+- All bundle paths are validated against path traversal; a manifest cannot read or write outside its allowed scope.
+- External commands run with deadlines, and Git runs non-interactively so commands never hang awaiting credentials.
+- Every action is journaled before and after execution.
 
-## Local network transfer
+## Local network transfer (`serve` / `pull`)
 
-`molt serve` opens a port on your network until you stop it. It serves only the folders listed in the bundle, read only, and only files that appear in its own index, so a request cannot name any other path. The pairing code has two parts: a fingerprint of the session's certificate, which the other computer checks before sending anything, and a 40 bit PIN.
+- `molt serve` exposes only the bundle and declared cache shares, read-only, strictly by indexed file entries.
+- Each session generates an ephemeral TLS certificate. The pairing code encodes both the certificate fingerprint (verified by `pull` before sending credentials) and a 40-bit PIN.
+- Rate limiting pauses the server for 60 seconds after 10 invalid PINs and terminates it after 50. Treat the pairing code as a temporary password and stop `molt serve` when finished.
+- All transferred files are verified by SHA-256 before being moved into place. `molt pull` refuses destinations outside the home directory or inside sensitive directories (`.ssh`, `.gnupg`, `.aws`, `.kube`, `.config`).
+- Local UDP discovery broadcasts only the host name and port—never the pairing code.
 
-After ten wrong PINs the server pauses for a minute, and after fifty it stops. Treat the code like a password for the length of the transfer, and stop sharing afterwards. The transfer is encrypted, files are verified by SHA-256, and `molt pull` refuses to write outside your home folder or into folders that hold credentials. Shares are caches, never keys: the SSH plugin offers none.
+## Third-party plugins
 
-The bundle is offered too and holds the same content the bundle always holds, with secrets already left out. While sharing, the computer answers a local broadcast with its name and port, which lets another computer find it but proves nothing; the code is never broadcast.
-
-## Plugins from others
-
-An executable plugin is a program and runs with your rights during scan, plan and doctor. Only install plugins you trust.
-
-Plugins installed from a registry are pinned in `plugins.lock` by SHA-256 and loaded only while their file matches. Registry indexes are verified with Ed25519 signatures, and each download is checked against the hash in the index. Molt asks for approval before installing an executable plugin or anything from an unsigned source. The key list built into Molt is empty until the project publishes its first signing key, so until then installing from the official registry needs `--trust-key` or `--allow-unsigned`. Report a weakness in this chain privately, as described above.
+- Executable plugins run with your user privileges during `scan`, `plan`, and `doctor`. Install only plugins you trust.
+- Registry-installed plugins are pinned by SHA-256 in `plugins.lock`; modified files are skipped with a warning and never executed.
+- Registry indexes are verified with Ed25519 signatures, and downloads are verified against index hashes. Installing an executable plugin or an unsigned source requires explicit confirmation (`--yes` non-interactively).
+- Until the official signing key is published, installing from the official registry requires `--trust-key` or `--allow-unsigned`.
 
 ## Reporting a vulnerability
 
-Please report security issues privately through GitHub security advisories on this repository instead of a public issue. We aim to reply within 7 days.
+Report security issues privately via GitHub Security Advisories on this repository rather than opening a public issue. We aim to respond within 7 days.

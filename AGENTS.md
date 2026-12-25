@@ -1,108 +1,123 @@
 # AGENTS.md
 
-Guidance for AI agents and scripts that **use** Molt, and for agents that **work on** this repository.
+Operational reference for AI agents and automation scripts invoking Molt, and engineering rules for agents modifying this repository.
 
 ## Using Molt
 
-### Rules
+### Mandatory Rules
 
-1. Always pass `--json`. Output is exactly one JSON document on stdout. Logs and progress go to stderr. For `apply` and `scan`, which can run for minutes, pass `--json-stream` instead to see progress as it happens (see "Event stream" below).
-2. Never run `molt apply --yes` unless the user approved the plan. Run `molt plan --json -save` first, show the user the pending actions, then `molt apply --json --yes PLAN_ID` with the `plan_id` it printed. That applies exactly what the user saw. If the bundle or machine changed since, apply refuses with error code `plan_drifted` and changes nothing; plan again and show the user the new plan. `--yes` is still needed: a plan ID makes the plan exact, it does not approve it.
-3. Treat `status: "manual"` actions as tasks for the user. Molt cannot do them, by design (for example copying SSH keys). With `--json-stream`, each one arrives as a `manual.required` event as soon as `apply` starts, so you can hand them over without waiting for the end. Each carries `how_to_verify` and `mark_done` commands, and `molt.apply.v1` lists them under `manual`. After the user says they did one, run `molt verify --json`: it re-checks what Molt can see (a key now in place, a tool now on `PATH`) and reports `open`. Mark a step done on the user's word only with `molt done STEP`, and only when they told you they did it.
-4. To change what moves, edit `molt.toml`: set `include = false` on an item. Validate edits against `molt schema` before running `plan`.
-5. A bundle from another operating system is fine: `plan` translates it. Actions whose description ends in "(was winget Git.Git)" were translated; manual actions explain what could not move. Show both to the user.
-6. On Linux and macOS, actions with `"elevated": true` run through `sudo`. Without a terminal Molt uses `sudo -n`, which fails unless the user has run `sudo -v` recently or Molt runs as root. Tell the user before applying; never ask for their password.
+1. **Always use `--json` or `--json-stream`.** `--json` writes one JSON document to stdout; logs go to stderr. For long-running commands (`scan`, `apply`), prefer `--json-stream` to receive live progress events.
+2. **Never run `molt apply --yes` without user approval of a saved plan.**
+   - Run `molt plan --json -save`, present the pending actions to the user, and record `plan_id`.
+   - After approval, run `molt apply --json --yes PLAN_ID`.
+   - If the bundle or machine changed since planning, `apply` aborts with error code `plan_drifted` and makes no changes. Re-plan and re-confirm.
+   - `--yes` is still required with a plan ID: the ID pins the plan, it does not grant approval.
+3. **Hand off `status: "manual"` actions to the user.** Molt intentionally refuses actions such as copying SSH private keys. Under `--json-stream`, each open manual step is emitted immediately via `manual.required` with `how_to_verify` and `mark_done` commands, and `molt.apply.v1` lists them under `manual`.
+   - After the user completes a step, run `molt verify --json` to re-check detectable state (e.g., key present, tool on `PATH`).
+   - Run `molt done STEP` **only** when the user explicitly confirms they completed a step that Molt cannot automatically verify.
+4. **Filter migrations via `molt.toml`.** Set `include = false` on items to exclude. Validate edits against `molt schema` before running `plan`.
+5. **Surface cross-OS translations and exclusions.** Bundles from another OS are translated automatically by `plan`. Show users both translated actions (descriptions ending in `(was winget Git.Git)`) and manual actions explaining items that cannot migrate automatically.
+6. **Handle elevation without prompting for passwords.** On Linux/macOS, actions with `"elevated": true` run via `sudo`. Without a TTY, Molt runs `sudo -n`, which fails unless credentials are cached (`sudo -v`) or Molt runs as root. Warn the user beforehand; never ask for their password.
 
-### Commands
+### Command Reference
 
-| Command | Purpose | Changes the machine |
+Flags accept single or double dashes (`-json` / `--json`). Every command accepts `--json-stream`.
+
+| Command | Purpose | Side effects |
 | --- | --- | --- |
-| `molt scan --json [-out DIR] [-only a,b]` | Scan and write a bundle | Writes the bundle folder only |
-| `molt doctor --json [-bundle DIR] [-fail-on error\|warning\|info\|never]` | Report problems | No |
-| `molt plan --json [-bundle DIR] [-only a,b] [-exact] [-save]` | List actions. With `-save`, also write the plan to `plans/` in the bundle and return `plan_id` and `plan_file` | Writes the bundle folder only, and only with `-save` |
-| `molt apply --json --yes [-bundle DIR] [-only a,b] [-dry-run] [-exact] [PLAN_ID]` | Run pending actions. With a plan ID, run exactly that saved plan (`-only` and `-exact` come from the plan) | Yes |
-| `molt verify --json [-bundle DIR]` | Re-check the manual steps and list them as tasks (`molt.verify.v1`: `open`, `done`, `steps` with `task`, `why`, `state`, `how_to_verify`, `mark_done`) | Writes the manual steps list in Molt's state folder |
-| `molt done --json [-bundle DIR] [-undo] STEP...` | Mark manual steps done on the person's word, or reopen them with `-undo`. A step is the start of its ID (4 or more characters) or `all` (`molt.done.v1`) | Writes the manual steps list in Molt's state folder |
-| `molt plugins list --json` | List plugins | No |
-| `molt plugins test FILE --json [--fixtures DIR]` | Check a plugin, on this machine or against fixture machines | No |
-| `molt plugins search [QUERY] --json` | Search registries | No |
-| `molt plugins install NAME[@VERSION] --json --yes [--registry SRC] [--trust-key KEY]` | Install a plugin and pin it in `plugins.lock` | Writes the plugin folder |
-| `molt plugins update --json --yes` / `remove NAME` / `verify` / `sync --bundle DIR --yes` | Manage installed plugins | Writes the plugin folder |
-| `molt serve --json [-bundle DIR] [-shares a,b] [-no-bundle] [-port N] [-listen ADDR]` | Share the bundle and its cache folders on the local network until stopped. Prints addresses and a pairing code (`molt.serve.v1`) | Opens a network port; read only |
-| `molt pull --json [-find] [-list] [-dry-run] [-shares a,b] [-bundle DIR] [-no-bundle] [-to DIR] [ADDRESS] CODE` | Fetch the bundle and shares from a computer running `serve` (`molt.pull.v1`). Without an address it looks on the network; it refuses to guess between several computers. `-find` lists them. Exit 4 if any file failed | Writes cache folders under the home folder |
-| `molt gui [-no-open]` | Local web interface for people. Agents should use the commands above, not this | Only what the person approves in it |
-| `molt schema` | Print the manifest JSON Schema | No |
-| `molt version --json` | Version, plugin API, schema | No |
+| `molt scan --json [-out DIR] [-only a,b]` | Scan machine and write bundle | Writes bundle directory only |
+| `molt doctor --json [-bundle DIR] [-fail-on error\|warning\|info\|never]` | Audit bundle and machine health | None |
+| `molt plan --json [-bundle DIR] [-only a,b] [-exact] [-save]` | Compute actions; `-save` writes `plans/plan-<id>.json` and returns `plan_id` and `plan_file` | Writes `plans/` in bundle only with `-save` |
+| `molt apply --json --yes [-bundle DIR] [-only a,b] [-dry-run] [-exact] [PLAN_ID]` | Execute pending actions; with `PLAN_ID`, executes that exact saved plan (`-only` and `-exact` are read from the plan) | Modifies machine |
+| `molt verify --json [-bundle DIR]` | Re-check manual steps and return task checklist (`molt.verify.v1`) | Updates checklist in Molt state dir |
+| `molt done --json [-bundle DIR] [-undo] STEP...` | Mark manual steps done (or reopen with `-undo`); `STEP` is a 4+ char ID prefix or `all` (`molt.done.v1`) | Updates checklist in Molt state dir |
+| `molt plugins list --json` | List loaded plugins | None |
+| `molt plugins test FILE --json [--fixtures DIR]` | Validate a plugin locally or against fixtures | None |
+| `molt plugins search [QUERY] --json` | Search configured plugin registries | None |
+| `molt plugins install NAME[@VERSION] --json --yes [--registry SRC] [--trust-key KEY]` | Install a plugin and pin SHA-256 in `plugins.lock` | Writes plugin directory |
+| `molt plugins update --json --yes` / `remove NAME` / `verify` / `sync --bundle DIR --yes` | Manage installed plugins | Writes plugin directory |
+| `molt serve --json [-bundle DIR] [-shares a,b] [-no-bundle] [-port N] [-listen ADDR]` | Share bundle and caches over LAN until stopped; prints addresses and pairing code (`molt.serve.v1`) | Opens read-only network listener |
+| `molt pull --json [-find] [-list] [-dry-run] [-shares a,b] [-bundle DIR] [-no-bundle] [-to DIR] [ADDRESS] CODE` | Fetch bundle and shares from `molt serve` (`molt.pull.v1`); auto-discovers peer if `ADDRESS` omitted (refuses ambiguity); `-find` lists peers; exits 4 on file failure | Writes bundle and cache dirs under home |
+| `molt gui [-no-open]` | Interactive web UI for humans (do not use from agents) | Only user-approved actions |
+| `molt schema` | Print manifest JSON Schema | None |
+| `molt version --json` | Print version, plugin API, and schema version | None |
 
-Flags work with one or two leading dashes (`-json` and `--json`). Every command also accepts `--json-stream`.
+### Output Envelopes and Error Codes
 
-### Output envelope
+Success:
 
 ```json
 { "schema": "molt.plan.v1", "ok": true, "data": { }, "warnings": [] }
 ```
 
-On failure:
+Failure:
 
 ```json
 { "schema": "molt.error.v1", "ok": false, "error": { "code": "usage", "reason": "approval_required", "message": "...", "next": "molt plan -save" } }
 ```
 
-`code` is coarse and stable: `usage`, `error`, `canceled`, and `plan_drifted` (a saved plan no longer matches the bundle or machine; nothing was changed). `reason` and `next` are optional. `reason` is a finer slug to branch on, and `next` is the exact command to run to continue. Ignore reasons you do not know.
+- `code` (stable, coarse): `usage`, `error`, `canceled`, `plan_drifted`.
+- `reason` (optional, fine-grained slug for branching; ignore unknown values).
+- `next` (optional exact recovery command).
 
 | `reason` | Meaning | `next` |
 | --- | --- | --- |
-| `no_bundle` | No `molt.toml` where `-bundle` points | none; copy the bundle there |
-| `approval_required` | `apply` needs `-yes` and there is no terminal | `molt plan -save` when no plan ID was given |
-| `plan_not_found` | No saved plan with that ID | `molt plan -save` |
-| `plan_invalid` | Not a plan ID, or the saved file was edited | `molt plan -save` |
-| `plan_drifted` | The bundle or machine changed since the plan was saved | `molt plan -save` |
-| `no_manual_steps` | `molt done` before any manual step was recorded | `molt verify` |
-| `unknown_step` | `molt done` named no step, or more than one | `molt verify` |
+| `no_bundle` | No `molt.toml` at `-bundle` path | None (copy bundle first) |
+| `approval_required` | `apply` invoked without `-yes` in non-interactive mode | `molt plan -save` (when no plan ID given) |
+| `plan_not_found` | No saved plan matches `PLAN_ID` | `molt plan -save` |
+| `plan_invalid` | Malformed plan ID or modified plan file | `molt plan -save` |
+| `plan_drifted` | Bundle or machine changed since `-save` | `molt plan -save` |
+| `no_manual_steps` | `molt done` invoked before any manual steps were recorded | `molt verify` |
+| `unknown_step` | `molt done` prefix matched zero or multiple steps | `molt verify` |
 
-### Event stream
+### Event Stream (`--json-stream`)
 
-`--json-stream` makes stdout newline delimited JSON, one compact object per line, and implies `--json`. Lines with `"schema": "molt.event.v1"` are progress events; the last line is always the same envelope `--json` would print (`molt.apply.v1`, `molt.error.v1`, ...). If a stream ends without one, the process died. Ignore event types and fields you do not know. Full reference: [docs/EVENT_STREAM.md](docs/EVENT_STREAM.md).
+`--json-stream` implies `--json` and emits compact NDJSON to stdout: zero or more `molt.event.v1` progress lines followed by the final command envelope (`molt.apply.v1`, `molt.error.v1`, etc.). A stream ending without a final envelope indicates abnormal termination. Ignore unknown event types and fields; a gap in `seq` indicates dropped lines. Full spec: [docs/EVENT_STREAM.md](docs/EVENT_STREAM.md).
 
 ```json
 {"schema":"molt.event.v1","seq":2,"time":"2026-12-10T10:00:01Z","type":"step.started","data":{"index":1,"total":48,"action_id":"a1b2c3","plugin":"winget","description":"Install Git"}}
 ```
 
-`apply` sends `apply.started` (`manual` counts the steps still open, `manual_done` those the person already did), one `manual.required` per open manual step (with `how_to_verify` and `mark_done`), then `step.started`, `step.output` (a line the step printed, secrets scrubbed best effort) and `step.finished` for each step. `scan` sends `plugin.started`, `plugin.finished`, `plugin.failed` and `plugin.skipped`. A gap in `seq` means a lost line.
+- `apply` emits `apply.started` (`manual` = open steps, `manual_done` = acknowledged steps), `manual.required` (one per open manual step, including `how_to_verify` and `mark_done`), then `step.started`, `step.output` (best-effort secret scrubbing), and `step.finished`.
+- `scan` emits `plugin.started`, `plugin.finished`, `plugin.failed`, and `plugin.skipped`.
 
-Schemas: `molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.planfile.v1` (the saved plan file, see [docs/PLAN_ARTIFACTS.md](docs/PLAN_ARTIFACTS.md)), `molt.apply.v1`, `molt.verify.v1`, `molt.done.v1`, `molt.event.v1` (a progress line, see Event stream), `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`. A breaking change gets a new suffix.
+### Emitted Schemas
 
-### Exit codes
+Breaking changes increment the version suffix:
+
+`molt.scan.v1`, `molt.doctor.v1`, `molt.plan.v1`, `molt.planfile.v1` ([docs/PLAN_ARTIFACTS.md](docs/PLAN_ARTIFACTS.md)), `molt.apply.v1`, `molt.verify.v1`, `molt.done.v1`, `molt.event.v1`, `molt.plugins.v1`, `molt.plugin-test.v1`, `molt.plugin-fixtures.v1`, `molt.plugin-search.v1`, `molt.plugin-install.v1`, `molt.plugin-update.v1`, `molt.plugin-remove.v1`, `molt.plugin-verify.v1`, `molt.plugin-sync.v1`, `molt.registry-keygen.v1`, `molt.registry-build.v1`, `molt.registry-sign.v1`, `molt.registry-check.v1`, `molt.serve.v1`, `molt.pull.v1`, `molt.version.v1`, `molt.error.v1`.
+
+### Exit Codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success |
-| 1 | Error |
-| 2 | Invalid usage, or `apply` refused to run without `--yes` |
-| 3 | `doctor` found a problem at or above `-fail-on` (default `error`) |
-| 4 | `apply` finished with failed actions; run it again to resume |
+| `0` | Success |
+| `1` | Runtime error |
+| `2` | Invalid usage, or `apply` refused without `--yes` |
+| `3` | `doctor` reported findings at or above `-fail-on` (default `error`) |
+| `4` | `apply` or `pull` completed with one or more failed items (re-run to resume) |
 
-### Typical flow
+### Standard Workflow
 
 ```sh
-molt scan --json > scan.json                      # old machine
-molt doctor --json -bundle molt-bundle            # exit 3 means fix errors first
-# copy molt-bundle to the new machine
-molt plan --json -save                            # new machine; show the user, note plan_id
-molt apply --json --yes plan-7f3a91c2             # after the user approves that plan
+molt scan --json > scan.json                      # source machine
+molt doctor --json -bundle molt-bundle            # exit 3: resolve errors first
+# transfer molt-bundle to target machine
+molt plan --json -save                            # target machine: present plan, record plan_id
+molt apply --json --yes plan-7f3a91c2             # execute only after user approves plan_id
 ```
 
-## Working on this repository
+## Working on This Repository
 
-- Go 1.24 or later. The only third party dependency is `github.com/pelletier/go-toml/v2`. Do not add dependencies without a strong reason.
-- Layout: `pkg/` is public API (`manifest`, `pluginapi`); `internal/` is everything else. See `docs/ARCHITECTURE.md`.
-- The GUI page (`internal/gui/web`) is plain ES modules with no build step. After changing it run `make fmt-web` and `make lint-web`, and rebuild the binary because the files are embedded.
-- Before you finish: `gofmt -l .` prints nothing, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -race ./...` all pass.
-- Plugins never change the machine. They return `pluginapi.Action` values; only `internal/executor` executes.
-- Never write secret values to a manifest, a bundle, a log or a test fixture. Use `internal/secrets` and the `plugin.Env.Capture` helper, which refuses files that hold secrets.
-- Prefer a declarative plugin in `plugins/` over Go code for a new language, tool or package manager. Add a fixture in `plugins/fixtures/` and run `make registry`. A package manager also gets a column in `internal/catalog/packages.toml`; see `docs/PLATFORMS.md`.
-- Never key behaviour on the operating system outside `internal/platform`, plugins' `platforms`, and the catalog. Mark items that only make sense on one system with `attrs.os`.
-- Catalog names must exist in the live repositories: `go run ./scripts/catalogcheck -manager NAME`.
-- `pkg/manifest/testdata` and `pkg/pluginapi/testdata` freeze the 1.0 contracts. Only additive changes may update them (`-update`); see `docs/COMPATIBILITY.md`.
-- A non interactive `plugins install` without `--yes` exits 2 when the plugin is executable or the source is unsigned. Never add `--allow-unsigned` or `--trust-key` on your own; ask the user.
-- Tests use `internal/plugin/plugintest` (fake platform, fake runner, temporary home). Do not touch the real home directory or registry in tests.
+- **Toolchain & dependencies:** Go 1.24+. The only third-party dependency is `github.com/pelletier/go-toml/v2`. Do not add dependencies without strong justification.
+- **Package layout:** `pkg/` is public API (`manifest`, `pluginapi`); `internal/` holds implementation. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Web UI (`internal/gui/web`):** Native ES modules with no build step. After editing, run `make fmt-web` and `make lint-web`, then rebuild the Go binary (assets are embedded).
+- **Pre-commit checks:** `gofmt -l .` (must be empty), `go vet ./...`, `GOOS=windows go vet ./...`, and `go test -race ./...` must all pass.
+- **Read-only plugins:** Plugins never mutate the machine. They return `pluginapi.Action` values; only `internal/executor` executes changes.
+- **Zero secrets in artifacts:** Never write secret values to manifests, bundles, logs, or test fixtures. Use `internal/secrets` and `plugin.Env.Capture`.
+- **Prefer declarative plugins:** Add new languages, tools, or package managers as TOML files in `plugins/` with a fixture in `plugins/fixtures/`, then run `make registry`. Package managers also require a column in `internal/catalog/packages.toml` (see [docs/PLATFORMS.md](docs/PLATFORMS.md)).
+- **OS isolation:** Do not branch on OS outside `internal/platform`, plugin `platforms`, and the package catalog. Tag OS-specific items with `attrs.os`.
+- **Catalog validation:** Verify package names against live repositories with `go run ./scripts/catalogcheck -manager NAME`.
+- **Frozen v1 contracts:** `pkg/manifest/testdata` and `pkg/pluginapi/testdata` freeze schema 1 and plugin API 1. Only additive changes may update them (`-update`); see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+- **Plugin trust:** Non-interactive `plugins install` without `--yes` exits `2` for executable plugins or unsigned sources. Never pass `--allow-unsigned` or `--trust-key` without explicit user instruction.
+- **Test isolation:** Use `internal/plugin/plugintest` (fake platform, runner, and temporary home). Never read or modify the real home directory or registry in tests.

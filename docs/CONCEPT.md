@@ -1,27 +1,27 @@
 # Concept
 
-Molt moves a developer's working environment from an old machine to a new one, and leaves the accumulated mistakes behind.
+Molt migrates a developer's working environment to a new machine while leaving accumulated drift and obsolete configuration behind.
 
 ## Problem
 
-Files move easily because they are data. A development environment is years of small decisions nobody wrote down: runtime versions, global packages, PATH and environment variables, Git and SSH settings, editor extensions, repositories and the toolchains they pin. Rebuilding it by hand takes days, misses things, and in places where data is expensive costs real money in repeated downloads.
+Moving personal files is easy because they are static data. A developer environment is years of undocumented state: runtime versions, global packages, `PATH` modifications, Git and SSH configuration, editor extensions, and cloned repositories with pinned toolchains. Rebuilding this manually takes days, introduces subtle discrepancies, and wastes bandwidth redownloading large caches.
 
-## The gap
+## Why existing approaches fall short
 
-Dotfiles managers, `winget export` and dev containers all work only if the developer was disciplined before the move. Molt reverses the order: it infers the manifest from the machine as it is, then lets the user review, fix and apply it. The manifest it produces is the dotfiles repository the user never wrote.
+Dotfiles repositories, `winget export`, and dev containers assume discipline *before* the migration. Molt inverts that workflow: it inspects the machine as it actually is, infers a clean manifest, highlights issues to prune, and applies an approved plan on the target machine. The manifest becomes the dotfiles specification you never maintained.
 
-## Goals
+## Design goals
 
-1. Rebuild a working environment on a new machine with one approved plan.
-2. Leave unused tools, outdated runtimes and unsafe configuration behind.
-3. Produce a manifest people can read, edit, diff and commit.
-4. Keep the core small; put every language, framework and OS behind plugins.
-5. Never change a machine without showing the plan first.
-6. Serve developers in the terminal, people who avoid the terminal through a desktop app, and AI agents through stable JSON output.
-7. Work offline where possible and minimise downloads.
+1. **One approved plan:** Reconstruct a working environment predictably from a reviewable plan.
+2. **Leave drift behind:** Surface unused tools, end-of-life runtimes, and unsafe configuration before migrating.
+3. **Human-readable state:** Store intent in a diffable, version-controllable TOML manifest.
+4. **Minimal core:** Isolate all language, tool, and OS specifics behind plugins and platform adapters.
+5. **Safe by default:** Never mutate the host without explicit user approval.
+6. **Multi-interface:** Serve CLI users, desktop UI users, and AI agents through one engine and stable JSON contracts.
+7. **Bandwidth-conscious:** Reuse local package caches over LAN where possible.
 
-## Non goals for v1
+## Explicit non-goals
 
-Moves between different operating systems, transferring secrets, copying Docker volumes or databases, and any hosted service.
+Transferring raw secrets, copying Docker volumes or database state, and operating hosted cloud services.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [PLUGINS.md](PLUGINS.md) and [ROADMAP.md](ROADMAP.md).
+See [ARCHITECTURE.md](ARCHITECTURE.md), [PLUGINS.md](PLUGINS.md), and [ROADMAP.md](ROADMAP.md).

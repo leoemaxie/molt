@@ -1,43 +1,37 @@
-# Compatibility promise
+# Compatibility Policy
 
-From 1.0, Molt keeps these stable. Tests fail when any of them changes, so a break cannot slip in unnoticed.
+From v1.0 onward, Molt guarantees stability across the following public contracts. Automated contract tests fail the build on unintended changes.
 
-| Contract | Version | Guarded by |
+| Contract | Version | Verification |
 | --- | --- | --- |
-| Manifest (`molt.toml`) | schema 1 | `pkg/manifest/testdata/schema.v1.json`, and a test that every Go field is in the JSON Schema |
-| Plugin protocol and Go SDK | API 1 | `pkg/pluginapi/testdata/protocol.v1.json` |
-| JSON output of every command | `molt.<command>.v1` | Each schema is listed in [AGENTS.md](../AGENTS.md), checked by `internal/cli/contract_test.go` |
-| Exit codes | 0 to 4 | [AGENTS.md](../AGENTS.md) |
+| Manifest (`molt.toml`) | Schema `1` | `pkg/manifest/testdata/schema.v1.json` + Go-to-Schema parity test |
+| Plugin protocol & Go SDK | API `1` | `pkg/pluginapi/testdata/protocol.v1.json` |
+| CLI JSON output | `molt.<command>.v1` | `internal/cli/contract_test.go` against [AGENTS.md](../AGENTS.md) |
+| CLI exit codes | `0`–`4` | Documented in [AGENTS.md](../AGENTS.md) |
 | Registry index | `molt.registry.v1` | `internal/registry` tests |
-| Declarative plugin format | API 1 | conformance fixtures in `plugins/fixtures` |
+| Declarative plugin format | API `1` | Conformance fixtures in `plugins/fixtures/` |
 
-## What may change within a version
+## Permitted changes within a major version
 
-- **New optional fields.** A reader that does not know a field ignores it (JSON) or a plugin never sees it (TOML plugins are parsed by Molt). Add the field, rerun the frozen test with `-update`, and say so in the changelog.
-- **New values that old readers handle safely.** For example a new item kind is not allowed in schema 1, because old Molt rejects unknown kinds; a new `attrs` key is allowed, because attributes are free form.
-- **New commands, flags and schemas.**
-- **Catalog and plugin data.** The package catalog and bundled plugins are data and change in any release.
+- **Additive optional fields:** Unknown JSON fields are ignored by readers; unknown TOML plugin fields are ignored by older parsers. Update frozen snapshots with `-update` and document the addition in [CHANGELOG.md](../CHANGELOG.md).
+- **Safe value extensions:** Free-form `attrs` keys may be added freely. Closed enums (such as manifest item `kind`) cannot gain new values in schema 1 because older parsers reject unknown kinds.
+- **New commands, flags, and schemas.**
+- **Catalog and bundled plugin updates:** Treated as data and updated in any release.
 
-## What needs a new version
+## Breaking changes (requiring a new version)
 
-Removing or renaming a field, changing its type or meaning, or making an optional field required. Then:
+Removing or renaming fields, altering field types or semantics, or making optional fields required triggers a version bump:
 
-- Manifest: schema 2. `manifest.Parse` keeps reading schema 1 and migrates it; a frozen copy for schema 2 sits beside the one for schema 1.
-- Plugin API: API 2. The core keeps speaking API 1 to plugins that declare it for at least one major version.
-- JSON output: `molt.<command>.v2`, emitted only when asked for, until the next major version.
+- **Manifest (`schema 2`):** `manifest.Parse` continues reading and migrating schema 1; frozen fixtures for both versions coexist.
+- **Plugin API (`API 2`):** The core continues speaking API 1 to API 1 plugins for at least one major release.
+- **CLI JSON (`molt.<command>.v2`):** Emitted only when explicitly requested until the next major release.
 
-## Since the freeze
+## Additive history since the v1 freeze
 
-Moves between operating systems (Molt 3) were added without breaking any contract above. Everything they need rides in fields that already existed:
+All post-1.0 capabilities were delivered without breaking any frozen contract:
 
-- `attrs.os` marks an item that only makes sense on one system.
-- `attrs.base` and `attrs.rel` place a captured file relative to a system folder.
-- The plugin protocol gained the optional `captures` and `shares` fields and the `shares` method.
-
-The event stream and structured errors ([EVENT_STREAM.md](EVENT_STREAM.md)) were additive too: the `molt.event.v1` schema, the `--json-stream` flag, and the optional `reason` and `next` fields on `molt.error.v1`. Existing `code` values, `--json` output and exit codes did not change.
-
-Manual steps ([MANUAL_STEPS.md](MANUAL_STEPS.md)) were additive: the `molt verify` and `molt done` commands with their schemas `molt.verify.v1` and `molt.done.v1`, an optional `manual` array on `molt.apply.v1`, optional `manual_done`, `how_to_verify` and `mark_done` fields on two events, and the error reasons `no_manual_steps` and `unknown_step`. `molt.plan.v1` is unchanged.
-
-`result.actions` in `molt.apply.v1` is now `[]` instead of `null` when nothing ran. It was always documented as a list, so this repairs readers that loop over it; no field changed type.
-
-Saved plans ([PLAN_ARTIFACTS.md](PLAN_ARTIFACTS.md)) were also additive: the `molt.planfile.v1` schema, the optional `plan_id` and `plan_file` fields on `molt.plan.v1`, the optional `plan_id` field on `molt.apply.v1`, the `-save` flag, an optional plan ID argument to `apply`, and the error code `plan_drifted`. Exit codes did not change.
+- **Cross-OS migrations (v3):** Uses existing `attrs.os`, `attrs.base`, and `attrs.rel` fields, plus optional `captures`, `shares`, and `shares` method in Plugin API 1.
+- **Event stream & structured errors ([EVENT_STREAM.md](EVENT_STREAM.md)):** Added `molt.event.v1`, `--json-stream`, and optional `reason` and `next` fields on `molt.error.v1`.
+- **Manual step tracking ([MANUAL_STEPS.md](MANUAL_STEPS.md)):** Added `molt verify` (`molt.verify.v1`), `molt done` (`molt.done.v1`), optional `manual` array on `molt.apply.v1`, optional fields on `apply.started`/`manual.required`, and error reasons `no_manual_steps` and `unknown_step`.
+- **Saved plan artifacts ([PLAN_ARTIFACTS.md](PLAN_ARTIFACTS.md)):** Added `molt.planfile.v1`, `-save`, optional `PLAN_ID` argument on `apply`, optional `plan_id`/`plan_file` fields on `molt.plan.v1`/`molt.apply.v1`, and error code `plan_drifted`.
+- **Empty slice serialization:** `result.actions` in `molt.apply.v1` now serializes as `[]` rather than `null` when empty, matching its documented array type.

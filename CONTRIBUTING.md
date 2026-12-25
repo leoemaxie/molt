@@ -1,41 +1,41 @@
 # Contributing
 
-Thanks for helping. The fastest way to make Molt useful for more people is a plugin.
+Contributions are welcome. The fastest way to expand Molt is by adding a declarative plugin for a language, runtime, or package manager.
 
-## Add a language or tool
+## Adding a tool or language
 
-1. Copy `examples/declarative/deno.toml` and adapt it. Most tools need no code.
-2. Add a fixture in `plugins/fixtures/` that describes a fake machine with sample command output. See [Testing with fixtures](docs/PLUGINS.md#testing-with-fixtures).
-3. Run `molt plugins test your-plugin.toml --fixtures plugins/fixtures`, and `molt plugins test your-plugin.toml` on a machine that has the tool.
-4. Run `make registry` to regenerate `registry/`, then open a pull request. A test fails if a plugin has no fixture or `registry/` is stale.
+1. Copy [examples/declarative/deno.toml](examples/declarative/deno.toml) and adapt the detection, collection, and install rules. Most tools require no Go code.
+2. Add a conformance fixture in `plugins/fixtures/` with sample command output and expected items. See [Testing with fixtures](docs/PLUGINS.md#testing-with-fixtures).
+3. Validate locally:
+   ```sh
+   molt plugins test your-plugin.toml --fixtures plugins/fixtures
+   molt plugins test your-plugin.toml
+   ```
+4. Regenerate the bundled registry with `make registry` and open a pull request. CI fails if a bundled plugin lacks a fixture or if `registry/` is out of date.
 
-You can also publish a plugin from your own registry without touching this repository. See [Registries](docs/PLUGINS.md#registries).
+You can also publish plugins independently through your own registry without modifying this repository; see [Registries](docs/PLUGINS.md#registries). For tools requiring custom logic, write an executable plugin ([docs/PLUGINS.md](docs/PLUGINS.md)).
 
-If a TOML file cannot express it, write an executable plugin. See [docs/PLUGINS.md](docs/PLUGINS.md).
+## Working on the core
 
-## Work on the core
-
-Requirements: Go 1.24 or later and Git.
+**Requirements:** Go 1.24+ and Git.
 
 ```sh
 go build ./...
 go vet ./...
-GOOS=windows go vet ./...       # Windows code must compile everywhere
+GOOS=windows go vet ./...       # ensure Windows builds compile on all hosts
 go test -race ./...
 ```
 
-Before you open a pull request:
+### Pull request checklist
 
-- `gofmt -l .` prints nothing, and `golangci-lint run` passes.
-- New behaviour has a test. Use `internal/plugin/plugintest` for a fake platform, a fake command runner and a temporary home; tests must never touch your real home folder or registry.
-- No new dependencies without discussion. Molt depends only on go-toml.
-- Plugins never change the machine; they return actions.
-- Never put secret values in manifests, bundles, logs or fixtures.
+- `gofmt -l .` produces no output and `golangci-lint run` passes.
+- New behavior is covered by tests using `internal/plugin/plugintest` (fake platform, command runner, and temporary home). Tests must never touch the host's real home directory or registry.
+- No new third-party dependencies without prior discussion (Molt currently depends only on `go-toml/v2`).
+- Plugins never mutate the machine; they only return `pluginapi.Action` values.
+- Never commit secret values in manifests, bundles, logs, or test fixtures.
+- If modifying `internal/gui/web`, run `make fmt-web` and `make lint-web`.
 
-## Writing style
+## Style and commits
 
-Docs and messages use plain, standard English, short sentences. Messages tell the user what happened and what to do next.
-
-## Commit messages
-
-Use the imperative mood ("Add Deno plugin"). Reference an issue when there is one.
+- **Documentation & CLI messages:** Use clear, concise, direct English. Error messages should state what failed and the exact next step.
+- **Commit messages:** Use the imperative mood (e.g., `Add Deno plugin`) and reference relevant issues when applicable.

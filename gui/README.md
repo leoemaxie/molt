@@ -1,36 +1,34 @@
-# Molt desktop interface
+# Molt Desktop Interface
 
-For people who prefer not to use a terminal. Run `molt gui`; it opens your browser to a page served by Molt itself, on this computer only. It is a second frontend on the same engine as the CLI, so it cannot behave differently.
+Molt includes a local graphical interface (`molt gui`) for users who prefer a visual workflow over the terminal. It wraps the same `internal/engine` package as the CLI, guaranteeing identical behavior.
 
-The code is in `internal/gui`: a small HTTP server (standard library only) with an embedded page (`internal/gui/web`, plain HTML, CSS and JavaScript, no build step, no network access).
+## Architecture
 
-The page is split into small files: `css/` holds tokens, base styles, layout and components; `js/core/` holds the API client, DOM helpers, state, router and the application frame (sidebar, status strip, log, theme and the `Ctrl+K` command palette); `js/views/` holds one file per screen. Views register by name and move with `go("name")`, so they never import each other. JavaScript uses native ES modules, so nothing needs bundling. Rebuild the binary after changing a file, because the files are embedded.
+- **Backend (`internal/gui`):** Standard-library HTTP server bound exclusively to `127.0.0.1` on an ephemeral port.
+- **Frontend (`internal/gui/web`):** Embedded plain HTML, CSS, and native ES modules with zero build step and zero external network requests.
+  - `css/`: Design tokens, base styles, layout, and component styles.
+  - `js/core/`: API client, DOM helpers, state management, router, and application shell (sidebar, status bar, log drawer, theme switcher, `Ctrl+K` command palette).
+  - `js/views/`: Self-contained screen modules registered by name (`go("name")`), avoiding cross-view imports.
 
-Format and lint the page with `make fmt-web` and `make lint-web` (Prettier and oxlint, installed through pnpm from `package.json`).
+After modifying files in `internal/gui/web`, run `make fmt-web` and `make lint-web` (Prettier and oxlint via pnpm) and rebuild the Go binary so updated assets are embedded.
 
-## Screens
+## Views
 
-On the old computer: **Scan**, **Health check** (doctor findings as plain language cards), **Choose** (a checklist grouped by plugin, saved to the bundle as you tick), **Done** (where the bundle is and what to do next).
+- **Source machine:** **Scan** → **Health check** (`doctor` findings) → **Choose** (filterable checklist persisted to `molt.toml`) → **Done** (bundle path and **Share over Wi-Fi**).
+- **Target machine:** **Open bundle** (local folder browser or **Get downloads from old computer**) → **Review** (*Will install*, *Manual steps*, *Already installed*) → **Install** (live progress, dry-run mode, stop, and journal-backed resume) → **Summary** (interactive manual-step checklist).
 
-On the new computer: **Open bundle** (with a folder browser), **Review** (Will be installed, Needs you, Already here), **Install** (live progress, a practice run, Stop, and Try again, which resumes from the journal), then a summary with the manual steps left.
+## Security model
 
-**Share over Wi-Fi** (old computer, last page, sends the bundle and the caches) starts a share server and shows an address and a code. **Get downloads from my old computer** (new computer, open page) finds the old computer (or takes its address), takes them, lists what is offered and where each folder will go, and copies with a progress bar, a practice run and resume. See the security notes in [SECURITY.md](../SECURITY.md).
+- **Loopback only:** Binds to `127.0.0.1` and rejects non-loopback `Host` headers to prevent DNS rebinding.
+- **Per-session auth token:** Generated at startup and passed via the URL fragment (never sent over the network, stripped from browser history on load). Required on every API request.
+- **CSRF & XSS protection:** Mutating endpoints require `application/json`; strict Content Security Policy blocks external scripts/styles; all machine-sourced strings render via `textContent`.
+- **Server-side authority:** The frontend never submits arbitrary commands. `apply` re-reads and re-plans the bundle on the server. Only one scan or apply job runs at a time.
 
-## Security
+## Extension rules
 
-- Listens on 127.0.0.1 only, on a free port.
-- Every API call needs a random token. It is printed in the address and travels in the URL fragment, which browsers never send over the network, and the page removes it from the address bar.
-- Requests whose Host is not a loopback name are refused, which stops DNS rebinding. Writes need a JSON content type, which a web form cannot send.
-- A strict Content Security Policy: scripts and styles only from Molt itself, nothing from the network.
-- The page never sends what to run. Apply reads the bundle on the server and plans it again there.
-- One scan or install runs at a time.
+- Keep business logic in `internal/engine`, not in the frontend.
+- Plugins do not ship custom UI; every plugin renders automatically from its `Info` metadata and manifest items.
 
-## Rules
+## Native desktop wrapper (`gui/native`)
 
-- No logic in the page. Everything goes through `internal/engine`.
-- Text that comes from the machine is inserted with `textContent`, never as HTML.
-- Plugins do not ship UI. The page shows every plugin from its `Info` and its items, so community plugins work with no frontend code.
-
-## The native window
-
-`gui/native` shows the same pages in a window of their own using [Wails](https://wails.io), through `Server.NativeHandler`, with no network port. It is a separate Go module so Wails never reaches the main build. It is built with Wails v3 and runs on Windows, where releases ship it as `molt-gui`; see [gui/native/README.md](native/README.md). The local server came first because it needs no extra toolchain, adds no dependency, and can be tested anywhere.
+`gui/native` embeds the same web assets in a standalone window using [Wails v3](https://wails.io) via `Server.NativeHandler` with no network port. It lives in a separate Go module to keep Wails out of the core CLI binary. Windows releases ship it as `molt-gui`; see [gui/native/README.md](native/README.md).

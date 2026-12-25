@@ -1,129 +1,126 @@
-# Writing plugins
+# Writing Plugins
 
-Molt's core knows nothing about any language or tool. Plugins teach it. There are two kinds:
+Molt's core knows nothing about specific languages, package managers, or tools—plugins provide that knowledge.
 
-| Kind | Written as | Use when |
+| Type | Implementation | Best for |
 | --- | --- | --- |
-| Declarative | One TOML file, no code | You can detect the tool with a command, read versions and package lists with a regex, and install with a command. This covers most languages. |
-| Executable | A program in any language that speaks JSON over standard input and output | You need logic a data file cannot express. |
+| **Declarative** | Single TOML file | Tools detectable via CLI commands/files with regex-parseable versions and install commands |
+| **Executable** | Binary/script in any language speaking JSON over stdio | Tools requiring custom logic, file captures, or external API calls |
 
-Plugins are loaded from, in order: the core pack built into Molt, the TOML plugins bundled in `plugins/`, the user plugin folder (`%APPDATA%\molt\plugins` on Windows, `~/.config/molt/plugins` elsewhere), and every `--plugin-dir`. A later plugin with the same name replaces an earlier one, so you can override a bundled plugin without forking Molt.
+Plugins load in precedence order (later overrides earlier): built-in core pack → bundled `plugins/` → user plugin directory (`%APPDATA%\molt\plugins` on Windows, `~/.config/molt/plugins` on Unix) → `--plugin-dir` flags.
 
-Test a plugin on your machine before sharing it:
+Validate any plugin before publishing:
 
 ```sh
 molt plugins test my-plugin.toml
 ```
 
-## The one rule
+## Golden rule
 
-**Plugins propose; the core executes.** A plugin may read the machine, but it never installs or changes anything. It returns actions, and the core shows them in a plan, asks the user, runs them and journals them.
+**Plugins propose; the core executes.** A plugin may inspect the machine, but must never install software or modify files. It returns `pluginapi.Action` values, which the core presents for approval, executes, and journals.
 
-## Declarative plugins
+## Declarative plugins (TOML)
 
 ```toml
 api = 1                       # plugin API version
-name = "deno"                 # lowercase letters, digits, hyphens
+name = "deno"                 # lowercase alphanumeric and hyphens
 version = "0.1.0"
 description = "Deno runtime"
 homepage = "https://deno.com"
-platforms = []                # empty means every OS; or ["windows"]
-priority = 30                 # lower plans first; package managers 10, runtimes 30, default 50
+platforms = []                # empty = all OSes, or e.g. ["windows", "linux"]
+priority = 30                 # lower plans first (package managers: 10, runtimes: 30, default: 50)
 
 [detect]
 any_command = ["deno"]        # relevant if any command is on PATH
-any_file = ["~/.deno"]        # ...or any file exists
+any_file = ["~/.deno"]        # ...or any path exists
 
 [[collect]]
-kind = "runtime"              # runtime, package, tool, extension, config, env, repo
-name = "deno"                 # fixed name, or use a (?P<name>...) group
+kind = "runtime"              # runtime | package | tool | extension | config | env | repo
+name = "deno"                 # static name, or capture (?P<name>...) in pattern
 command = ["deno", "--version"]
 pattern = 'deno (?P<version>\d+\.\d+\.\d+)'
-per_line = false              # true: apply the pattern to every output line
+per_line = false              # apply pattern line-by-line when true
 source = "deno"
-exclude = []                  # names to skip
-eol_product = ""              # endoflife.date product, enables end of life checks
-include = true                # default for collected items
+exclude = []                  # item names to omit
+eol_product = ""              # endoflife.date slug for EOL checks
+include = true                # default inclusion in molt.toml
 
-[install.runtime]             # one table per item kind
+[install.runtime]             # one table per collected item kind
 command = ["mise", "use", "--global", "deno@{version}"]
-requires = ["mise"]           # commands that must exist first; Molt bootstraps known ones
-provides = ["deno"]           # commands this makes available to later actions
-exact_version = true          # satisfied only when the same version is installed
-elevated = false
+requires = ["mise"]           # prerequisite commands (bootstrapped automatically)
+provides = ["deno"]           # commands unlocked for subsequent actions
+exact_version = true          # requires matching version to count as satisfied
+elevated = false              # run via sudo on Unix
 ```
 
-Placeholders in install commands: `{name}`, `{version}`, `{major}`, `{minor}`.
+Supported placeholders in `command`: `{name}`, `{version}`, `{major}`, `{minor}`.
 
-How it behaves:
+Behavior notes:
+- `collect` rules whose command is absent from `PATH` are skipped. Both stdout and stderr are matched.
+- At plan time, the plugin re-collects on the target machine. Matching IDs (and versions when `exact_version = true`) are marked `satisfied`.
+- Item kinds without an `[install.<kind>]` table automatically become `manual` actions.
+- Declarative plugins cannot capture config files or handle secrets; use an executable plugin with `captures` for config files.
 
-- A `collect` rule whose command is not on PATH is skipped. Standard output and standard error are both matched, because some tools (`java -version`) print to standard error.
-- At plan time the plugin collects again on the new machine. An item with the same ID counts as installed. With `exact_version`, the version must match too.
-- A kind with no `install` table becomes a manual step.
-- Declarative plugins cannot collect secrets or files. Use an executable plugin with captures for files.
+### Declaring cache shares
 
-### Shares
-
-A plugin can offer folders for the local network transfer. Each `[[share]]` names a folder under the home folder, and the person chooses whether to copy it.
+Plugins can expose safe, rebuildable cache directories under `~/` for `molt serve` / `molt pull`:
 
 ```toml
 [[share]]
-name = "npm-cache"            # lowercase letters, digits, dots, hyphens; the bundle records it as "node-npm-cache"
+name = "npm-cache"
 description = "npm download cache"
-path = "~/.npm"               # must start with ~/
-windows_path = "~/AppData/Local/npm-cache"   # used on Windows instead of path
+path = "~/.npm"
+windows_path = "~/AppData/Local/npm-cache"
 ```
 
-Offer only caches that are safe to copy and cheap to rebuild. Never offer folders with credentials. The plugin must declare the `share` capability (declarative plugins get it automatically), and a fixture can check it with `[[expect.share]]` entries. Executable plugins offer shares by answering the `shares` method.
+Never expose directories containing credentials. Declarative plugins gain the `share` capability automatically; executable plugins implement the `shares` method.
 
-## Executable plugins
+## Executable plugins (JSON stdio)
 
-An executable plugin is a program named `molt-plugin-<name>` (with `.exe`, `.cmd` or `.bat` on Windows) in a plugin folder. Molt starts it once per request with the method as its only argument, writes one JSON request to its standard input, and reads one JSON response from its standard output. Anything on standard error is shown when the plugin fails.
+Place an executable named `molt-plugin-<name>` (`.exe`, `.cmd`, or `.bat` on Windows) in a plugin directory. Molt invokes it once per request with the method name as `argv[1]`, writes one JSON request to stdin, and reads one JSON response from stdout (stderr is surfaced on failure). Limits: 32 MiB response, 2-minute timeout per call.
 
-| Method | Request carries | Response carries |
+| Method | Request fields | Response fields |
 | --- | --- | --- |
-| `describe` | nothing | `info` |
+| `describe` | — | `info` |
 | `detect` | `platform` | `detected` |
-| `collect` | `platform` | `items` |
+| `collect` | `platform` | `items`, `captures` (optional) |
 | `plan` | `platform`, `items` | `actions` |
 | `doctor` | `platform`, `manifest` | `findings` |
 | `shares` | `platform` | `shares` |
 
-Request:
+Example request and response:
 
 ```json
-{ "api": 1, "method": "collect", "platform": { "os": "windows", "arch": "amd64", "home": "C:\\Users\\leo" } }
+{ "api": 1, "method": "collect", "platform": { "os": "windows", "arch": "amd64", "home": "C:\\Users\\alex" } }
 ```
-
-Response:
 
 ```json
 { "api": 1, "items": [ { "id": "tool:docker:nginx:latest", "kind": "tool", "name": "nginx:latest", "plugin": "docker", "include": false } ] }
 ```
 
-On failure, set `"error": "message"` and exit with a non-zero code. Responses are limited to 32 MiB, and each call to 2 minutes.
+On error, write `{"api": 1, "error": "message"}` and exit non-zero.
 
-`describe` returns `info` with `name`, `version`, `api`, `description` and `capabilities` (any of `detect`, `collect`, `plan`, `doctor`, `share`). Only declared capabilities are called.
+- `describe` returns `info` (`name`, `version`, `api`, `description`, `capabilities`, optional `priority` and `platforms`). Molt invokes only declared capabilities.
+- Supported action types: `exec` (`command`, optional `fallback`), `copy` (`source`, `target`), `env` (`name`, `value`), `path` (`value`), and `manual`. Every action requires `type`, `status` (`pending`, `satisfied`, or `manual`), and `description`.
+- `doctor` findings carry `rule`, `severity` (`info`, `warning`, `error`), `title`, and optional `detail`, `fix`, `item_id`, and `location`.
 
-An `exec` action may also carry `fallback`, a second command the core runs if `command` fails, for example to install the latest version when an exact one is gone. Plugins should use it only for that kind of retry. Action types a plugin may propose: `exec` (`command`), `copy` (`source`, `target`), `env` (`name`, `value`), `path` (`value`) and `manual`. Every action needs `type`, `status` (`pending`, `satisfied` or `manual`) and `description`.
+### Capturing configuration files
 
-### Capturing files
-
-A plugin never writes to the bundle. To carry a configuration file, `collect` returns `captures` beside its items, and the core copies each file with the same rules as the core pack: files over 1 MiB are refused, and a file that looks like it holds a credential is not copied; its item becomes a `secret` reminder instead.
+Executable plugins never write directly to `molt-bundle`. Return `captures` alongside `items` in `collect`:
 
 ```json
-{ "api": 1,
+{
+  "api": 1,
   "items": [ { "id": "config:docker:daemon.json", "kind": "config", "name": "Docker daemon settings", "include": true } ],
-  "captures": [ { "item_id": "config:docker:daemon.json", "path": "~/.docker/daemon.json" } ] }
+  "captures": [ { "item_id": "config:docker:daemon.json", "path": "~/.docker/daemon.json" } ]
+}
 ```
 
-`path` must start with `~/`. The captured item gets an `artifact` and `attrs.target`. At plan time, propose a `copy` action with `source` set to the item's `artifact.path` and `target` starting with `~/`; the core keeps it only in that shape, marks it satisfied when the same file is already there, and turns any other copy into a manual step. In Go, implement `CollectWithCaptures` instead of `Collect`.
-
-Findings carry `severity` (`info`, `warning`, `error`), `title`, and optionally `detail`, `fix`, `item_id` and `location`.
+Paths must start with `~/`. The core enforces the 1 MiB size limit and credential scan (converting files containing secrets into `secret` reminders). At plan time, propose a `copy` action with `source` set to `item.artifact.path` and `target` starting with `~/`.
 
 ### Go SDK
 
-Go plugins implement `pluginapi.Handler` plus any of `Detector`, `Collector`, `Planner` and `Doctor`, then call `pluginapi.Serve`. Capabilities are derived from the interfaces you implement. See [examples/docker-plugin](../examples/docker-plugin/main.go):
+Go plugins can implement `pluginapi.Handler` plus any of `Detector`, `Collector` (or `CollectWithCaptures`), `Planner`, and `Doctor`, then serve with `pluginapi.Serve`. See [examples/docker-plugin/main.go](../examples/docker-plugin/main.go):
 
 ```go
 func main() { pluginapi.Serve(docker{}) }
@@ -131,17 +128,17 @@ func main() { pluginapi.Serve(docker{}) }
 
 ## Testing with fixtures
 
-A fixture describes a fake machine and what your plugin must do on it. It needs none of the plugin's tools, so it gives the same answer on every computer and in CI. Every bundled plugin has at least one fixture in `plugins/fixtures/`, and a test fails if one is missing.
+Fixtures simulate a host machine deterministically for CI and cross-platform validation. Every bundled plugin requires at least one fixture in `plugins/fixtures/`.
 
 ```toml
 plugin = "node"
 name = "node with global packages"
-os = "windows"                      # the fake machine's OS (default windows)
+os = "windows"
 
-[files]                             # optional files in the fake home folder
+[files]
 "~/.nvmrc" = "22"
 
-[[command]]                         # what each command prints; others are not installed
+[[command]]
 line = "node --version"
 stdout = "v22.11.0\n"
 
@@ -151,58 +148,48 @@ stdout = "├── typescript@5.6.3\n"
 
 [expect]
 detected = true
-exact = true                        # no items beyond those listed
+exact = true
 [[expect.item]]
 id = "runtime:node:node"
 version = "22.11.0"
 
-[[plan]]                            # the action an item gets on an empty machine
+[[plan]]
 kind = "package"
 name = "typescript"
 command = ["npm", "install", "--global", "typescript"]
 ```
 
-Run it with `molt plugins test node.toml --fixtures plugins/fixtures`. On top of your expectations, the kit checks rules every plugin must follow: item IDs start with `kind:plugin:`, items name the plugin, the items form a valid manifest, and plan actions carry the right plugin and item. Without `--fixtures`, `molt plugins test` runs the plugin against the real machine instead.
+Run `molt plugins test node.toml --fixtures plugins/fixtures` to verify conformance (ID prefixes, plugin attribution, manifest validity, and planned actions). Omit `--fixtures` to test against the live host.
 
 ## Registries
 
-A registry is a folder or a web location holding `index.json`, its signature `index.json.sig` and the plugin files. Any static host works, including a Git repository served over HTTPS. This repository publishes one in `registry/`, generated from `plugins/` with `make registry`.
+A registry is any local folder or HTTPS static host serving `index.json`, its Ed25519 signature `index.json.sig`, and plugin artifacts (`molt.registry.v1`). This repository generates its bundled registry in `registry/` via `make registry`.
 
-Install and manage plugins from one:
+### Consuming registries
 
 ```sh
 molt plugins search ruby
-molt plugins install ruby                 # newest version
-molt plugins install ruby@0.1.0           # exact version
-molt plugins install ./my-plugin.toml     # a local file, recorded as unsigned
-molt plugins update                       # newer versions of what is installed
-molt plugins verify                       # compare files with plugins.lock
+molt plugins install ruby                 # latest version
+molt plugins install ruby@0.1.0           # pinned version
+molt plugins install ./my-plugin.toml     # local file (recorded as unsigned)
+molt plugins update                       # update installed plugins
+molt plugins verify                       # verify installed files against plugins.lock
 molt plugins remove ruby
-molt plugins sync --bundle molt-bundle    # install the plugin versions a bundle was scanned with
+molt plugins sync --bundle molt-bundle    # install plugin versions recorded in a bundle
 ```
 
-Choose a registry with `--registry` (a folder or https URL, repeatable) or the `MOLT_REGISTRY` environment variable.
-
-Installed plugins live in the `registry` folder inside your Molt plugin folder, and `plugins.lock` pins each one by SHA-256 with its registry and signer. At startup Molt loads a managed plugin only when its file still matches the lock. A plugin that does not match is skipped with a warning and never runs.
-
-### Trust
-
-Registries are signed with Ed25519 keys, using the standard library. Molt installs from a registry only when its index is signed by a key you trust: the keys built into Molt, the keys in `trusted.keys` in your plugin folder, or a key you pass with `--trust-key`. Every artifact is also checked against the SHA-256 in the index, and downloads over plain HTTP are refused except to localhost.
-
-`--allow-unsigned` accepts an unsigned registry or an unknown signer. Installing an executable plugin, or anything from an unsigned source, asks for approval first. Scripts and agents pass `--yes`; without it a non interactive install refuses.
+Configure registries via `--registry` (repeatable) or `MOLT_REGISTRY`. Installed plugins are pinned by SHA-256 in `plugins.lock`; modified files are skipped at startup. Molt enforces HTTPS (except `localhost`), verifies Ed25519 index signatures against trusted keys (`trusted.keys` or `--trust-key`), and requires explicit approval (`--yes` non-interactively) for executable plugins or unsigned sources (`--allow-unsigned`).
 
 ### Publishing a registry
 
 ```sh
-molt registry keygen mykey                     # writes mykey.key (secret) and mykey.pub (share)
-molt registry build ./plugins -out registry    # copies each plugin to plugins/NAME/VERSION/ and writes index.json
+molt registry keygen mykey                     # generates mykey.key (private) and mykey.pub
+molt registry build ./plugins -out registry    # copies artifacts and updates index.json
 molt registry sign registry -key mykey.key     # writes index.json.sig
-molt registry check registry                   # verifies every artifact hash
+molt registry check registry                   # validates every artifact SHA-256
 ```
 
-`build` keeps earlier versions already in the index, so users can still install them. The format is `molt.registry.v1`.
-
-An executable plugin is a folder in the source directory holding `molt-plugin.toml` and its builds:
+To publish an executable plugin, place a `molt-plugin.toml` alongside its platform binaries (or remote HTTPS URLs with required `sha256` digests):
 
 ```toml
 name = "docker"
@@ -213,17 +200,17 @@ platforms = ["windows", "linux", "darwin"]
 [[artifact]]
 os = "windows"
 arch = "amd64"
-file = "molt-plugin-docker-windows-amd64.exe"   # in this folder; copied into the registry
+file = "molt-plugin-docker-windows-amd64.exe"
 
 [[artifact]]
 os = "darwin"
 arch = "arm64"
 url = "https://github.com/you/molt-docker/releases/download/v0.1.0/molt-plugin-docker-darwin-arm64"
-sha256 = "…"                                      # required with url
+sha256 = "…"
 ```
 
-`build` hashes each local file, copies it to `plugins/NAME/VERSION/`, and runs the build that matches the current machine with `describe` to check its name and version agree with `molt-plugin.toml`. Builds hosted elsewhere are listed by URL with the SHA-256 you give.
+`molt registry build` hashes local artifacts and executes the host-matching binary with `describe` to verify its metadata matches `molt-plugin.toml`.
 
 ## Versioning
 
-Plugins declare `api = 1`. The core refuses plugins for another API version with a clear message instead of guessing. New optional fields may be added within API 1; anything that breaks an existing plugin raises the API version.
+Plugins declare `api = 1`. The core rejects unknown API versions explicitly. Additive optional fields may be introduced within API 1; breaking changes increment the API version.

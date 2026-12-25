@@ -1,45 +1,41 @@
-# Manual steps, `verify` and the first screen
+# Manual Steps, `verify`, and Landing Status
 
-Some steps Molt cannot do for you: copy a private key, install a tool no package manager offers. They are the part of a move most likely to be forgotten, because they sit at the end of a long list. This makes them a checklist that survives between runs, can be checked by Molt where possible, and is handed to an agent as a task with a reason.
+Some migration steps intentionally require human action—such as transferring SSH private keys or installing software unavailable in any package manager. Molt tracks these steps in a persistent checklist that survives across runs, automatically verifies detectable state, and exposes structured task handoffs to agents.
 
-## The checklist
+## State persistence
 
-Manual steps are recorded in a small state file next to the journal:
+Manual steps are stored alongside the apply journal, keyed by the `molt.toml` SHA-256 digest:
 
-```
+```text
 <state dir>/manual-<manifest hash>.json
 ```
 
-It is keyed like the journal, by the hash of `molt.toml`, so each bundle has its own list. Editing the manifest starts a new list. The file holds, for each manual step seen: its ID (the same stable action ID as in a plan), plugin, description, reason, when it was first seen, and when and how it was done.
+Editing `molt.toml` starts a fresh checklist. Each entry tracks the stable action ID, plugin, description, reason, first-seen timestamp, and completion status:
 
-A step is **open** until it is done. It is done in one of two ways:
-
-| How | Meaning |
+| State / Resolution | Meaning |
 | --- | --- |
-| `verified` | Molt checked. On a fresh plan the step is no longer manual: the key now exists, the tool is on `PATH`, the file is there. If it comes back (the tool is uninstalled), it reopens. |
-| `acknowledged` | The person said so with `molt done`. Kept even if Molt cannot see it, because for many steps Molt has nothing to look at. It can be undone with `molt done -undo`. |
+| `open` | Pending user action |
+| `verified` | Automatically resolved: a fresh full plan no longer lists the step as manual (e.g., file exists or tool is on `PATH`). Reopens if the condition regresses. |
+| `acknowledged` | Marked done by the user via `molt done`. Persists even when Molt cannot verify it; reversible with `molt done -undo`. |
 
-Writers of the file:
+State transitions by command:
+- `apply` records manual steps at start (skipped on `-dry-run`), never marking steps `verified` (since `-only` filters steps).
+- `verify` re-plans in full, records open steps, and marks resolved steps `verified`.
+- `done` sets or clears `acknowledged`.
+- `plan` reads the checklist to exclude acknowledged steps from the open count.
 
-- `apply` records manual steps when it starts (not on a dry run). It never marks anything verified, because `-only` makes a plan that is missing steps.
-- `verify` records, then resolves: any recorded step missing from the full fresh plan is marked verified.
-- `done` acknowledges or undoes.
-- `plan` only reads. It shows acknowledged steps as done and counts only open ones.
+For packages unavailable on the target OS, if the catalog knows which commands the package provides and all are present on `PATH`, planning marks the step satisfied so `verify` resolves it automatically.
 
-### One new automatic check
+## CLI commands
 
-A package that no package manager here offers becomes "Install X yourself". If the catalog knows which commands the package provides and all of them are on `PATH`, the planner now reports it as already here, so installing it by hand resolves the step on the next plan. Other manual steps keep working as before.
-
-## Commands
-
-```
-molt verify [-bundle DIR]            re-check, then show the checklist
-molt done [-bundle DIR] [-undo] ID...    mark steps done (ID is at least 4 characters of a step ID, or "all")
+```sh
+molt verify [-bundle DIR]
+molt done [-bundle DIR] [-undo] ID...   # 4+ char ID prefix, or "all"
 ```
 
-`verify` output:
+Example output:
 
-```
+```text
 Manual steps   2 open · 1 done
 
 Open (2)
@@ -53,49 +49,43 @@ Done (1)
 molt verify checks again.
 ```
 
-### For agents
+### Agent integration
 
-`molt verify --json` (`molt.verify.v1`) and `molt done --json` (`molt.done.v1`) return steps as tasks:
+`molt verify --json` (`molt.verify.v1`) and `molt done --json` (`molt.done.v1`) return structured task objects:
 
 ```json
-{ "id": "a1b2c3d4e5f6", "plugin": "winget", "task": "Install Contoso.InHouseTool yourself",
-  "why": "no package manager on this machine offers it", "state": "open", "via": "",
-  "how_to_verify": "molt verify", "mark_done": "molt done a1b2c3d4e5f6" }
+{
+  "id": "a1b2c3d4e5f6",
+  "plugin": "winget",
+  "task": "Install Contoso.InHouseTool yourself",
+  "why": "no package manager on this machine offers it",
+  "state": "open",
+  "via": "",
+  "how_to_verify": "molt verify",
+  "mark_done": "molt done a1b2c3d4e5f6"
+}
 ```
 
-`molt.apply.v1` gains an optional `manual` array of the same objects, and the `manual.required` event gains `how_to_verify` and `mark_done`, so the handoff is complete at the moment apply starts. `apply.started` counts open steps in `manual` and acknowledged ones in `manual_done`. `plan --json` is unchanged: its `counts.manual` still counts every manual step, and `verify` says which are open.
+`molt.apply.v1` includes an optional `manual` array of these tasks, and `manual.required` events carry `how_to_verify` and `mark_done`. Error reasons: `no_manual_steps` (next: `molt verify`) and `unknown_step` (next: `molt verify`).
 
-Errors: `no_manual_steps` (nothing recorded yet; next is `molt verify`) and `unknown_step` (no step, or more than one, starts with that text).
+## Landing status screen
 
-## The first screen
+Running `molt` with no arguments in an interactive terminal reads only cheap local metadata (bundle header, journal, checklist, saved plans—no scan or plan) and recommends the single next command:
 
-`molt` with no arguments in a terminal shows where you are and one next step, using only what is cheap to read: the bundle in the current folder, the journal, the checklist and saved plans. It plans nothing and scans nothing. Without a terminal it prints the help, as before.
-
-```
-Molt   moves your developer environment to a new machine
-
-Bundle   molt-bundle  ·  scanned on OLD-PC (windows) 2 days ago  ·  214 items
-State    started here  ·  2 manual steps open
-
-Next   molt verify
-```
-
-| State | Next |
+| Detected state | Recommended next step |
 | --- | --- |
-| no bundle in this folder | `molt scan` on the old computer, `molt pull` on the new one |
-| a bundle made on this computer, nothing applied | `molt doctor -bundle molt-bundle` |
-| a bundle from another computer, nothing applied | `molt plan -save` |
-| apply has run here, manual steps open | `molt verify` |
-| apply has run here, none open | `molt apply`, which continues where it stopped |
+| No bundle in current directory | `molt scan` (source) or `molt pull` (target) |
+| Local bundle, never applied | `molt doctor -bundle molt-bundle` |
+| Bundle from another host, never applied | `molt plan -save` |
+| Apply started, open manual steps remain | `molt verify` |
+| Apply started, no open manual steps | `molt apply` (resume) |
 
-## The GUI
+Non-interactive invocations print standard CLI help.
 
-The GUI shares the package and the state file with the CLI, so a step marked done in one shows as done in the other. Its finish screen turns "Still for you to do" into a checklist: a box to tick for each step, a Check again button that runs the same re-check as `verify`, and done steps shown as done. New endpoints: `GET /api/manual`, `POST /api/manual/verify`, `POST /api/manual/done`. Starting an install records the manual steps, as `apply` does.
+## Desktop UI integration
+
+`molt gui` shares the same state file via `GET /api/manual`, `POST /api/manual/verify`, and `POST /api/manual/done`, rendering an interactive checklist with a **Check again** button on the completion screen.
 
 ## Compatibility
 
-Additive under `docs/COMPATIBILITY.md`: two commands, two schemas (`molt.verify.v1`, `molt.done.v1`), optional fields on `molt.apply.v1` and the `manual.required` event, two error reasons, a state file nothing else reads. Exit codes and `--json` output of existing commands are unchanged. Human text is not a contract.
-
-## Not in this phase
-
-Per step check hints from plugins (a `check` field in the plugin protocol), reminders, and an interactive checklist in the terminal.
+Fully additive under [COMPATIBILITY.md](COMPATIBILITY.md). Custom plugin-defined verification checks are deferred to a future iteration.

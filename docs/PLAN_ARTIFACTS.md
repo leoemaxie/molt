@@ -1,64 +1,54 @@
-# Plan artifacts
+# Plan Artifacts
 
-`molt plan -save` writes the plan it shows to a file with a stable ID. `molt apply PLAN_ID` carries out exactly that plan, and refuses if the machine or the bundle changed in a way the reviewer did not see.
+`molt plan -save` persists a reviewable plan with a deterministic ID. `molt apply PLAN_ID` executes that exact plan and aborts with `plan_drifted` if the bundle or host changed in a way the reviewer did not approve.
 
-The point is a reviewable approval. A person or an agent can read a plan, approve it, and know that what runs later is what was read.
+## Storage format
 
-## Files
+Saved plans live inside the bundle under `plans/`:
 
-A saved plan lives in the bundle, so it travels with it:
-
-```
+```text
 molt-bundle/
   molt.toml
   plans/
     plan-7f3a91c2.json
 ```
 
-Schema `molt.planfile.v1`:
+Schema: `molt.planfile.v1`
 
-| Field | Meaning |
+| Field | Description |
 | --- | --- |
-| `id` | `plan-` and 8 hex characters. Derived from the content below, so the same plan on the same machine has the same ID. |
-| `created` | When the plan was saved. Not part of the ID. |
-| `manifest_sha256` | Hash of the `molt.toml` the plan was made from. |
-| `host_os` | The operating system the plan was made for. |
-| `only`, `exact` | The options the plan was made with. |
-| `actions` | The full action list, as `molt plan --json` prints it. |
-| `warnings` | Planning warnings. |
+| `id` | `plan-<8 hex chars>`, content-addressed from the fields below (excluding `created`) |
+| `created` | Save timestamp (not included in ID hash) |
+| `manifest_sha256` | SHA-256 digest of `molt.toml` at plan time |
+| `host_os` | Target OS the plan was computed for |
+| `only`, `exact` | Planner flags captured from `molt plan` |
+| `actions` | Ordered action list identical to `molt plan --json` |
+| `warnings` | Planning warnings |
 
-The ID is the first 8 hex characters of a SHA-256 over the manifest hash, the host OS, the options, and each action's ID, status and elevation flag, in order. Action IDs are already hashes of what an action does (see `assignIDs`), so a changed command changes the plan ID.
+The plan ID hashes `manifest_sha256`, `host_os`, planner options, and each action's ID, status, and elevation flag in order. Loading a saved plan recomputes the ID; tampered or corrupted files are rejected with `plan_invalid`.
 
-Loading a file recomputes the ID. A file that was edited by hand, or damaged, no longer matches its own ID and is refused.
+## CLI usage
 
-## Commands
-
-```
+```sh
 molt plan -save [-bundle DIR] [-only a,b] [-exact]
 molt apply [-bundle DIR] [-yes] [-dry-run] PLAN_ID
 ```
 
-- Saving is opt in, so `plan` still changes nothing unless asked. A bundle on read only media can still be planned.
-- `apply PLAN_ID` takes the options from the file. Passing `-only` or `-exact` with an ID is a usage error.
-- `-yes` is still required without a terminal. A plan ID makes the plan exact; it does not replace approval. An agent still needs the user's go ahead before it passes `-yes`.
-- `plan --json -save` adds `plan_id` and `plan_file` to `molt.plan.v1`. `apply --json` adds `plan_id` to `molt.apply.v1`. Both are new optional fields.
+- Saving is opt-in so `molt plan` remains read-only by default (works on read-only media).
+- `apply PLAN_ID` reads `-only` and `-exact` from the saved plan; passing them on the command line is a usage error.
+- `--yes` is still required non-interactively: a plan ID guarantees exact execution, not user approval.
+- `molt.plan.v1` adds optional `plan_id` and `plan_file`; `molt.apply.v1` adds optional `plan_id`.
 
-## What counts as drift
+## Drift detection
 
-`apply PLAN_ID` plans again on the current machine and compares with the saved plan. It refuses when:
+Before executing, `apply PLAN_ID` re-plans on the current host and refuses to proceed (`exit 1`, code `plan_drifted`) if:
 
-1. `molt.toml` no longer has the saved hash.
-2. The plan was made for another operating system.
-3. A step is pending now that was not pending in the saved plan, or is pending with different content (command, files, elevation).
+1. `molt.toml` no longer matches `manifest_sha256`.
+2. The plan targets a different OS.
+3. Any action is now `pending` that was not `pending` in the saved plan, or its content (command, files, elevation) changed.
 
-It does not refuse when saved steps are now satisfied or gone. That is what a resumed run looks like: after a partial apply the finished steps become satisfied, and running the same ID again must continue. Fewer steps than approved is always safe.
+Saved steps that have since become `satisfied` or disappeared do **not** trigger drift, allowing partial runs to resume cleanly using the same `PLAN_ID`.
 
-The refusal lists the differing steps and says to run `molt plan -save` again to review the new plan. It exits 1 with error code `plan_drifted`.
+## Compatibility and scope
 
-## Compatibility
-
-All changes are additive under `docs/COMPATIBILITY.md`: a new schema, new optional fields on two existing schemas, a new flag, and an optional positional argument. Exit codes do not change. `apply` without an ID behaves as before.
-
-## Not in this phase
-
-Signing plans, expiry, and applying a plan on another machine than the one that made it. A plan is bound to its host OS and to what is installed there.
+All additions are backwards-compatible under [COMPATIBILITY.md](COMPATIBILITY.md). Cryptographic plan signing, expiration, and cross-host plan portability are out of scope.
