@@ -110,7 +110,7 @@ func TestApplyByIDRefusesDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(path, append(data, []byte("\n# edited after review\n")...), 0o600); err != nil {
+	if err := os.WriteFile(path, append(data, []byte("\n# edited after review\n")...), 0o600); err != nil { //nolint:gosec // G703: temporary test bundle
 		t.Fatal(err)
 	}
 

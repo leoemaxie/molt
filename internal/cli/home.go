@@ -62,7 +62,7 @@ func (a *app) printHome(h home) {
 	fmt.Fprintf(a.stdout, "%s   %s  ·  scanned on %s %s  ·  %d items\n", s.Bold("Bundle"), h.bundle, where, ago(h.now, m.Machine.ScannedAt), len(m.Items))
 
 	key := engine.JournalKeyFor(data)
-	_, journal := os.Stat(filepath.Join(h.stateDir, "journal-"+key+".jsonl"))
+	_, journal := os.Stat(filepath.Join(h.stateDir, "journal-"+key+".jsonl")) //nolint:gosec // G703: key is a hash of the manifest contents
 	applied := journal == nil
 
 	led, err := manual.Load(manual.Path(h.stateDir, key))

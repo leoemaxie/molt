@@ -58,6 +58,7 @@ func applyCommand() command {
 				planID := ""
 				if len(args) == 1 {
 					planID = args[0]
+
 					if *only != "" || *exact {
 						return usagef("a saved plan fixes -only and -exact; run \"molt plan -save\" with them instead")
 					}
@@ -166,6 +167,7 @@ func applyCommand() command {
 				started := time.Now()
 
 				res, err := eng.Apply(ctx, plan, opts)
+
 				if view != nil {
 					view.Close()
 				}

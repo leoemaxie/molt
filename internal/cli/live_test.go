@@ -154,6 +154,7 @@ func TestLiveStepFromStartToFinish(t *testing.T) {
 	v.Output("a", "stdout", "Verifying checksum")
 
 	clk.t = clk.t.Add(3 * time.Second)
+
 	v.tick()
 
 	got := scr.lines()
@@ -231,6 +232,7 @@ func TestLiveFailureKeepsItsOutput(t *testing.T) {
 	}
 
 	clk.t = clk.t.Add(time.Second)
+
 	v.tick()
 
 	if len(scr.lines()) != 1+liveTailLines {
@@ -367,6 +369,7 @@ func TestPlainViewPrintsTwoLinesPerStep(t *testing.T) {
 	}
 
 	a.g.verbose = true
+
 	out.Reset()
 
 	if !p.WantsOutput() {

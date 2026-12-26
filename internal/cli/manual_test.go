@@ -59,7 +59,7 @@ func manualBundle(t *testing.T) (bundle, home string) {
 	home = isolate(t)
 	bundle = filepath.Join(t.TempDir(), "b")
 
-	if err := os.MkdirAll(bundle, 0o755); err != nil {
+	if err := os.MkdirAll(bundle, 0o750); err != nil {
 		t.Fatal(err)
 	}
 

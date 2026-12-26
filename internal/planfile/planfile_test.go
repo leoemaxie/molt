@@ -112,7 +112,7 @@ func TestLoadRefusals(t *testing.T) {
 	// marked satisfied, which would hide it from review.
 	data, _ := os.ReadFile(path)
 
-	if err := os.WriteFile(path, []byte(strings.Replace(string(data), `"status": "pending"`, `"status": "satisfied"`, 1)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(string(data), `"status": "pending"`, `"status": "satisfied"`, 1)), 0o600); err != nil { //nolint:gosec // G703: temporary test file
 		t.Fatal(err)
 	}
 

@@ -351,7 +351,7 @@ var (
 
 // sanitize makes a line a tool printed safe to show inside the live region:
 // no escape sequences and no control characters, which could move the cursor
-// or colour what follows.
+// or color what follows.
 func sanitize(line string) string {
 	line = oscSequence.ReplaceAllString(line, "")
 	line = csiSequence.ReplaceAllString(line, "")

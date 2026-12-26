@@ -131,7 +131,7 @@ func TestAnnounceApplyListsManualSteps(t *testing.T) {
 	}
 }
 
-func TestNoStreamNoEvents(t *testing.T) {
+func TestNoStreamNoEvents(_ *testing.T) {
 	a := &app{}
 	a.emit("step.started", nil) // must not panic without a stream
 	a.announceApply("b", "", false, []pluginapi.Action{{Status: pluginapi.StatusManual}})

@@ -116,7 +116,7 @@ func Path(bundleDir, id string) string {
 func Save(bundleDir string, f *File) (string, error) {
 	path := Path(bundleDir, f.ID)
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return "", err
 	}
 

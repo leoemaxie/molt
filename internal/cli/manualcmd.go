@@ -197,7 +197,7 @@ func doneCommand() command {
 			bundle := fs.String("bundle", defaultBundle, "bundle directory or molt.toml path")
 			undo := fs.Bool("undo", false, "reopen steps you had marked done")
 
-			return func(ctx context.Context, a *app, args []string) error {
+			return func(_ context.Context, a *app, args []string) error {
 				args, err := parseInterleaved(fs, args)
 				if err != nil {
 					return usageError{err.Error()}
