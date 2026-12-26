@@ -308,18 +308,23 @@ func (c *Client) read(ctx context.Context, src Source, rel string) ([]byte, erro
 		return c.get(ctx, rel)
 	}
 
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+		return nil, fmt.Errorf("artifact path %q leaves the registry", rel)
+	}
+
 	if u, err := url.Parse(loc); err == nil && (u.Scheme == "https" || u.Scheme == "http") {
-		full, err := url.JoinPath(loc, rel)
+		segs := strings.Split(filepath.ToSlash(clean), "/")
+		for i, seg := range segs {
+			segs[i] = url.PathEscape(seg)
+		}
+
+		full, err := url.JoinPath(loc, segs...) //nolint:gosec // G125: segments are cleaned, checked for traversal, and escaped
 		if err != nil {
 			return nil, err
 		}
 
 		return c.get(ctx, full)
-	}
-
-	clean := filepath.Clean(filepath.FromSlash(rel))
-	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
-		return nil, fmt.Errorf("artifact path %q leaves the registry", rel)
 	}
 
 	f, err := os.Open(filepath.Join(loc, clean))

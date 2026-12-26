@@ -120,7 +120,7 @@ func TestApplyByIDRefusesDrift(t *testing.T) {
 	}
 
 	// Nothing ran.
-	if _, err := os.Stat(filepath.Join(os.Getenv("HOME"), ".bashrc")); err == nil {
+	if _, err := os.Stat(filepath.Join(os.Getenv("HOME"), ".bashrc")); err == nil { //nolint:gosec // G703: isolated test HOME
 		t.Fatal("apply changed the machine despite drift")
 	}
 }

@@ -364,7 +364,7 @@ func writeBundle(t *testing.T, host string, scanned time.Time) (dir string, data
 	m := manifest.New(manifest.Machine{OS: "windows", Arch: "amd64", Hostname: host, ScannedAt: scanned})
 	m.Items = []manifest.Item{{ID: "package:winget:Git.Git", Kind: manifest.KindPackage, Name: "Git.Git", Plugin: "winget", Include: true}}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
