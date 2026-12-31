@@ -1,11 +1,23 @@
 # Developer targets. Each one wraps plain `go` commands, so they can also be
-# run directly where make is unavailable.
-.PHONY: build test lint fmt-web lint-web cross registry native clean
+# run directly where make is unavailable. Assumes a POSIX shell (sh/Git Bash).
+.PHONY: build install test lint fmt-web lint-web cross registry native clean
+
+ifeq ($(OS),Windows_NT)
+NATIVE_LDFLAGS := -H windowsgui -s -w
+NATIVE_OUT := molt-gui.exe
+else
+NATIVE_LDFLAGS := -s -w
+NATIVE_OUT := molt-gui
+endif
 
 build:
-	go build -trimpath -o molt ./cmd/molt
+	go build -trimpath ./cmd/molt
+
+install:
+	go install -trimpath ./cmd/molt
 
 test:
+	@out="$$(gofmt -l .)"; test -z "$$out" || (echo "Unformatted files:"; echo "$$out"; exit 1)
 	go vet ./...
 	GOOS=windows go vet ./...
 	go test -race ./...
@@ -35,7 +47,7 @@ registry:
 
 # The native window is a separate module; see gui/native/README.md.
 native:
-	cd gui/native && go mod tidy && go build -tags production -ldflags "-H windowsgui -s -w" -o molt-gui.exe .
+	go build -C gui/native -tags production -ldflags "$(NATIVE_LDFLAGS)" -o $(NATIVE_OUT) .
 
 clean:
-	rm -rf molt molt.exe dist
+	rm -rf molt molt.exe dist gui/native/molt-gui gui/native/molt-gui.exe
