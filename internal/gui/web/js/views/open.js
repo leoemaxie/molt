@@ -1,15 +1,14 @@
 import { api, q } from "../core/api.js";
-import { fill, h, note, plural, spinner, toast } from "../core/dom.js";
+import { fill, h, note, plural, spinner } from "../core/dom.js";
 import { go, route } from "../core/router.js";
 import { actions, setStatus, setStep, show } from "../core/shell.js";
 import { state } from "../core/state.js";
-import { pathBox } from "../core/widgets.js";
+import { folderPicker, pathBox } from "../core/widgets.js";
 
 async function openView(message) {
   setStep("new", 0);
   state.bundle = state.bundle || state.info.default_bundle;
   const result = h("div");
-  const picker = h("div");
   const input = pathBox(state.bundle, (v) => (state.bundle = v));
   let opened = false;
 
@@ -62,48 +61,14 @@ async function openView(message) {
         ),
     );
 
-  const browse = async (p) => {
-    try {
-      const d = await api("GET", "/fs" + (p ? q(p) : ""));
-      const choose = (path) => {
-        input.value = path;
-        picker.replaceChildren();
-        open();
-      };
-      picker.replaceChildren(
-        h(
-          "div",
-          { class: "picker", role: "list" },
-          d.parent &&
-            h("button", { onclick: () => browse(d.parent) }, "↑ ", "Up one folder"),
-          d.dirs.map((x) =>
-            h(
-              "button",
-              { onclick: () => (x.bundle ? choose(x.path) : browse(x.path)) },
-              "📁 ",
-              x.name,
-              x.bundle &&
-                h("span", { class: "chip ok", style: "margin-left: auto" }, "bundle"),
-            ),
-          ),
-          !d.dirs.length &&
-            h("div", { class: "muted", style: "padding: 10px" }, "No folders here."),
-        ),
-        d.is_bundle &&
-          h(
-            "div",
-            { class: "row mt" },
-            h(
-              "button",
-              { class: "btn small", onclick: () => choose(d.path) },
-              "Use this folder",
-            ),
-          ),
-      );
-    } catch (e) {
-      toast(e.message);
-    }
-  };
+  const picker = folderPicker({
+    saveMode: false,
+    getInitialPath: () => input.value.trim() || state.bundle,
+    onSelect: (path) => {
+      input.value = path;
+      open();
+    },
+  });
 
   show(
     h("h1", {}, "Open your bundle"),
@@ -116,9 +81,9 @@ async function openView(message) {
         "div",
         { class: "row" },
         input,
-        h("button", { class: "btn", onclick: () => browse("") }, "Browse"),
+        h("button", { type: "button", class: "btn", onclick: picker.toggle }, "Browse"),
       ),
-      picker,
+      picker.el,
       result,
     ),
   );

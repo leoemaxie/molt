@@ -295,10 +295,15 @@ type dirEntry struct {
 }
 
 // handleFS lists subdirectories so the page can offer a directory picker.
-// It returns directory names only, never file contents.
+// It returns directory names only, never file contents. When resolve=1 is set,
+// non-existent paths fall back to their nearest existing parent directory and
+// a leading "~" expands to the user's home directory.
 func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
-	p := r.URL.Query().Get("path")
-	if p == "" {
+	p := strings.TrimSpace(r.URL.Query().Get("path"))
+	resolve := r.URL.Query().Get("resolve") == "1"
+
+	var home string
+	if p == "" || resolve {
 		eng, err := s.cfg.Factory(r.Context(), "")
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
@@ -306,7 +311,20 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		p = eng.Env.Home()
+		home = eng.Env.Home()
+	}
+
+	if p == "" {
+		p = home
+	} else if resolve {
+		var err error
+
+		p, err = resolveBrowseDir(p, home)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+
+			return
+		}
 	}
 
 	p = filepath.Clean(p)
@@ -321,7 +339,7 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 	out := []dirEntry{}
 
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if e.Type()&fs.ModeSymlink != 0 || !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 
@@ -338,6 +356,57 @@ func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"path": p, "parent": parent, "is_bundle": statErr == nil, "dirs": out})
+}
+
+func resolveBrowseDir(raw, home string) (string, error) {
+	target := expandHomePrefix(raw, home)
+	if target == "" {
+		target = home
+	}
+
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return "", fmt.Errorf("resolve browse path: %w", err)
+	}
+
+	return nearestExistingDir(abs, home), nil
+}
+
+func expandHomePrefix(p, home string) string {
+	if home == "" {
+		return p
+	}
+
+	if p == "~" {
+		return home
+	}
+
+	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		return filepath.Join(home, p[2:])
+	}
+
+	return p
+}
+
+func nearestExistingDir(abs, fallback string) string {
+	cur := abs
+	for {
+		info, err := os.Stat(cur) //nolint:gosec // G703: resolving user-supplied path in GUI picker
+		if err == nil && info.IsDir() {
+			return cur
+		}
+
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			if fallback != "" {
+				return fallback
+			}
+
+			return cur
+		}
+
+		cur = parent
+	}
 }
 
 type itemRow struct {

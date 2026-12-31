@@ -353,6 +353,12 @@ func TestFolderPicker(t *testing.T) {
 	if code, _ := h.do(t, "GET", "/api/fs?path="+filepath.Join(root, "missing"), nil, h.srv.Token()); code != http.StatusBadRequest {
 		t.Fatalf("missing folder: %d", code)
 	}
+
+	// With resolve=1, a non-existent path falls back to its nearest existing parent.
+	resolved := h.call(t, "GET", "/api/fs?resolve=1&path="+filepath.Join(root, "missing", "nested"), nil)
+	if resolved["path"] != filepath.Clean(root) {
+		t.Fatalf("resolved path = %v, want %v", resolved["path"], filepath.Clean(root))
+	}
 }
 
 func TestBundleMissingAndInvalid(t *testing.T) {

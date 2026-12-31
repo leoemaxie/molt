@@ -3,7 +3,7 @@ import { elapsedText, firstLine, h, note, plural, spinner } from "../core/dom.js
 import { go, route } from "../core/router.js";
 import { actions, log, setStatus, setStep, show } from "../core/shell.js";
 import { state } from "../core/state.js";
-import { field, pathBox } from "../core/widgets.js";
+import { field, folderPicker, pathBox } from "../core/widgets.js";
 
 async function scanView() {
   setStep("old", 0);
@@ -15,6 +15,14 @@ async function scanView() {
   const input = pathBox(state.bundle, (v) => {
     state.bundle = v || state.info.default_bundle;
     scanView();
+  });
+  const picker = folderPicker({
+    saveMode: true,
+    getInitialPath: () => input.value.trim() || state.bundle,
+    onSelect: (path) => {
+      state.bundle = path;
+      scanView();
+    },
   });
   show(
     h("h1", {}, "Scan this computer"),
@@ -34,7 +42,22 @@ async function scanView() {
         "Code repositories",
       ].map((t) => h("span", { class: "chip" }, t)),
     ),
-    h("div", { class: "card" }, field("Bundle folder", input), pluginPicker(), box),
+    h(
+      "div",
+      { class: "card" },
+      field(
+        "Bundle folder",
+        h(
+          "div",
+          { class: "row" },
+          input,
+          h("button", { type: "button", class: "btn", onclick: picker.toggle }, "Browse"),
+        ),
+      ),
+      picker.el,
+      pluginPicker(),
+      box,
+    ),
   );
   if (existing.exists) {
     const when = existing.machine.scanned_at
