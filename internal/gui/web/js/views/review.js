@@ -15,10 +15,10 @@ export const planUrl = () => "/plan" + q(state.bundle) + (state.exact ? "&exact=
 
 async function reviewView() {
   setStep("new", 1);
-  setStatus("Comparing the bundle with this computer…", true);
+  setStatus("Comparing bundle with this computer…", true);
   show(
     h("h1", {}, "Review the plan"),
-    h("p", {}, spinner(), " Comparing the bundle with this computer…"),
+    h("p", {}, spinner(), " Comparing bundle with this computer…"),
   );
   let plan;
   try {
@@ -68,8 +68,8 @@ async function reviewView() {
       "p",
       {},
       pending
-        ? `${pending} steps will run on this computer. Nothing has changed yet.`
-        : "There is nothing to install. This computer already matches the bundle.",
+        ? `${pending} steps pending. Nothing has changed yet.`
+        : "Nothing to install. This computer matches the bundle.",
     ),
     pending > 0 &&
       h(
@@ -86,11 +86,11 @@ async function reviewView() {
         h(
           "span",
           {},
-          "Use the exact versions from the old computer",
+          "Pin exact versions from old computer",
           h(
             "div",
             { class: "muted" },
-            "Off by default, so you get current, patched versions. Where a version is no longer offered, Molt installs the latest.",
+            "Off by default to install current versions. Falls back to latest if a pinned version is unavailable.",
           ),
         ),
       ),
@@ -98,7 +98,7 @@ async function reviewView() {
       !plan.is_admin &&
       note(
         "",
-        "Some steps need administrator rights. Windows will ask for permission, or you can restart Molt as administrator.",
+        "Some steps require administrator privileges. You may be prompted for permission.",
       ),
     ...(plan.warnings || []).map((w) => note("", w)),
     filterChips(
@@ -127,7 +127,7 @@ async function reviewView() {
   actions(
     h("button", { class: "btn", onclick: () => go("open") }, "Back"),
     pending > 0 &&
-      h("button", { class: "btn", onclick: () => go("install", true) }, "Practice run"),
+      h("button", { class: "btn", onclick: () => go("install", true) }, "Dry run"),
     pending > 0 &&
       h(
         "button",

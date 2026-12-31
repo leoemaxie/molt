@@ -24,16 +24,12 @@ async function boot() {
         "div",
         { class: "empty-state" },
         h("h1", {}, "Open Molt from the terminal"),
-        h(
-          "p",
-          {},
-          "This page only works with the link Molt prints when it starts. Run the command below, then open the link it shows.",
-        ),
+        h("p", {}, "Start Molt from the terminal and open the URL it prints."),
         h("div", { class: "cmd" }, "molt gui"),
         h(
           "p",
           { class: "muted" },
-          "The link carries a private key, so other websites and programs on your computer cannot control Molt.",
+          "The URL includes a session token to block unauthorized access.",
         ),
       ),
     );

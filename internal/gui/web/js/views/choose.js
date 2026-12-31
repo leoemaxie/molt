@@ -96,7 +96,7 @@ async function chooseView() {
     body.replaceChildren(
       ...(rows.length
         ? rows.map(row)
-        : [h("tr", {}, h("td", { class: "empty", colspan: 5 }, "Nothing matches."))]),
+        : [h("tr", {}, h("td", { class: "empty", colspan: 5 }, "No matching items."))]),
     );
     const n = rows.filter((i) => included[i.id]).length;
     master.checked = rows.length > 0 && n === rows.length;
@@ -152,7 +152,7 @@ async function chooseView() {
     h(
       "p",
       {},
-      "Untick anything you do not want on the new computer. Your choice is saved as you go.",
+      "Uncheck items to exclude them from the bundle. Changes save automatically.",
     ),
     h("div", { class: "row spread", style: "margin-bottom: 12px" }, search, counter),
     filterChips(

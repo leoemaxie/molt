@@ -69,7 +69,7 @@ export function manualChecklist({ readonly = false } = {}) {
             h(
               "span",
               { class: "chip ok" },
-              s.via === "verified" ? "Molt found it done" : "marked by you",
+              s.via === "verified" ? "Verified" : "Marked done",
             ),
           s.why && h("div", { class: "muted" }, s.why),
         ),
@@ -84,7 +84,7 @@ export function manualChecklist({ readonly = false } = {}) {
       h(
         "div",
         { class: "todo-head" },
-        h("h2", {}, st.open > 0 ? "Still for you to do" : "For you to do"),
+        h("h2", {}, "Manual steps"),
         h(
           "span",
           { class: "muted", "aria-live": "polite" },
@@ -96,13 +96,13 @@ export function manualChecklist({ readonly = false } = {}) {
           h("button", { class: "btn small", onclick: checkAgain }, "Check again"),
       ),
       readonly
-        ? h("p", { class: "muted" }, "These are for you once the real install has run.")
+        ? h("p", { class: "muted" }, "Complete these after running the install.")
         : st.open === 0
-          ? h("div", { class: "note ok" }, "Nothing left for you.")
+          ? h("div", { class: "note ok" }, "All manual steps complete.")
           : h(
               "p",
               { class: "muted" },
-              "Tick a step when you have done it. “Check again” lets Molt look for itself.",
+              "Check off completed steps, or click Check again to re-verify automatically.",
             ),
       h("ul", { class: "plain" }, st.steps.map(row)),
     );

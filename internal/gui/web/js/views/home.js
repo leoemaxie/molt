@@ -10,7 +10,7 @@ function home() {
     h(
       "p",
       {},
-      "Molt carries your languages, tools, editor and settings to a new computer, and points out what to fix on the way. Passwords and keys are never copied.",
+      "Transfer your languages, tools, editor, and settings to a new computer. Passwords and private keys are never copied.",
     ),
     h(
       "div",
@@ -18,21 +18,21 @@ function home() {
       h(
         "button",
         { class: "card choice", onclick: () => go("scan") },
-        h("span", { class: "big" }, "I am moving out of this computer"),
+        h("span", { class: "big" }, "Moving from this computer"),
         h(
           "span",
           { class: "muted" },
-          "Scan this computer, check its health, and save a bundle to carry across.",
+          "Scan your setup, run a health check, and save a bundle.",
         ),
       ),
       h(
         "button",
         { class: "card choice", onclick: () => go("open") },
-        h("span", { class: "big" }, "I am setting up this computer"),
+        h("span", { class: "big" }, "Setting up this computer"),
         h(
           "span",
           { class: "muted" },
-          "Open a bundle from your old computer and install everything in it.",
+          "Open a bundle from your old computer and install what's in it.",
         ),
       ),
     ),

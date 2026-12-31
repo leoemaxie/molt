@@ -12,13 +12,13 @@ async function installView(dry = false) {
   const list = h("ul", { class: "plain" });
   const cancel = h("button", { class: "btn" }, "Stop");
   show(
-    h("h1", {}, dry ? "Practice run" : "Installing"),
+    h("h1", {}, dry ? "Dry run" : "Installing"),
     h(
       "p",
       {},
       dry
-        ? "Nothing is changed."
-        : "Keep this window open. If something fails you can try again and Molt continues where it stopped.",
+        ? "No changes will be made."
+        : "Keep this window open. If interrupted, rerun to resume.",
     ),
     h(
       "div",
@@ -83,10 +83,7 @@ async function installView(dry = false) {
     });
     if (end.status === "cancelled") {
       setStatus("Stopped");
-      show(
-        h("h1", {}, "Stopped"),
-        h("p", {}, "Run it again to continue where it stopped."),
-      );
+      show(h("h1", {}, "Stopped"), h("p", {}, "Run again to resume."));
       return actions(
         h("button", { class: "btn", onclick: () => go("review") }, "Back to plan"),
         h(
@@ -100,10 +97,7 @@ async function installView(dry = false) {
     finishView(end.result, dry);
   } catch (e) {
     setStatus("Install stopped");
-    show(
-      h("h1", {}, "Something stopped the install"),
-      h("div", { class: "note err" }, e.message),
-    );
+    show(h("h1", {}, "Install failed"), h("div", { class: "note err" }, e.message));
     actions(
       h("button", { class: "btn", onclick: () => go("review") }, "Back to plan"),
       h("button", { class: "btn primary", onclick: () => installView(dry) }, "Try again"),
@@ -117,7 +111,7 @@ async function finishView(r, dry) {
   const failed = res.actions.filter((a) => a.outcome === "failed");
   setStatus(
     dry
-      ? "Practice run finished"
+      ? "Dry run finished"
       : failed.length
         ? `Finished: ${plural(failed.length, "step")} failed`
         : "All done",
@@ -126,11 +120,7 @@ async function finishView(r, dry) {
     h(
       "h1",
       {},
-      dry
-        ? "Practice run finished"
-        : failed.length
-          ? "Finished with problems"
-          : "All done",
+      dry ? "Dry run finished" : failed.length ? "Finished with errors" : "All done",
     ),
     h(
       "div",
@@ -148,7 +138,7 @@ async function finishView(r, dry) {
       failed.length > 0 && h("span", { class: "chip error" }, `${failed.length} failed`),
     ),
     failed.length > 0 && [
-      h("h2", {}, "What failed"),
+      h("h2", {}, "Failed steps"),
       failed.map((f) =>
         h(
           "div",
@@ -165,17 +155,9 @@ async function finishView(r, dry) {
   actions(
     h("button", { class: "btn", onclick: () => go("home") }, "Start over"),
     failed.length > 0 &&
-      h(
-        "button",
-        { class: "btn primary", onclick: () => installView(false) },
-        "Try again (continues where it stopped)",
-      ),
+      h("button", { class: "btn primary", onclick: () => installView(false) }, "Resume"),
     dry &&
-      h(
-        "button",
-        { class: "btn primary", onclick: () => installView(false) },
-        "Install for real",
-      ),
+      h("button", { class: "btn primary", onclick: () => installView(false) }, "Install"),
   );
 }
 

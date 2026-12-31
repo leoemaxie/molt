@@ -27,25 +27,25 @@ function pullView() {
   const found = h("div");
 
   const find = async () => {
-    found.replaceChildren(spinner(), " Looking on this networkâ€¦");
+    found.replaceChildren(spinner(), " Searching network…");
     try {
       const { found: list } = await api("POST", "/pull/find");
       if (!list.length) {
         return found.replaceChildren(
           note(
             "",
-            'No computer found. On the old computer choose "Share over Wi-Fi", check that both are on the same Wi-Fi, and allow Molt through the firewall if Windows asks. You can also type the address it shows.',
+            "No sharing computer found. Check that both are on the same network and allowed through the firewall, or enter the address manually.",
           ),
         );
       }
       if (list.length === 1) {
         addr.value = list[0].address;
         return found.replaceChildren(
-          note("ok", `Found ${list[0].name}. Now type the code it shows.`),
+          note("ok", `Found ${list[0].name}. Enter its pairing code.`),
         );
       }
       found.replaceChildren(
-        h("div", {}, "More than one computer is sharing. Pick yours:"),
+        h("div", {}, "Multiple computers found:"),
         h(
           "div",
           { class: "row mt" },
@@ -57,7 +57,7 @@ function pullView() {
                 onclick: () => {
                   addr.value = f.address;
                   found.replaceChildren(
-                    note("ok", `Chose ${f.name}. Now type the code it shows.`),
+                    note("ok", `Selected ${f.name}. Enter its pairing code.`),
                   );
                 },
               },
@@ -72,7 +72,7 @@ function pullView() {
   };
 
   const connect = async () => {
-    out.replaceChildren(spinner(), " Connectingâ€¦");
+    out.replaceChildren(spinner(), " Connecting…");
     try {
       const l = await api("POST", "/pull/list", {
         address: addr.value.trim(),
@@ -94,11 +94,9 @@ function pullView() {
           h(
             "span",
             {},
-            x.name === "bundle"
-              ? "Your Molt bundle (the list of what to install)"
-              : x.name,
+            x.name === "bundle" ? "Molt bundle" : x.name,
             " ",
-            h("span", { class: "v" }, `${x.files} files Â· ${bytesText(x.bytes)}`),
+            h("span", { class: "v" }, `${x.files} files · ${bytesText(x.bytes)}`),
             h("div", { class: "muted" }, x.error || `goes to ${x.dest}`),
           ),
         );
@@ -116,7 +114,7 @@ function pullView() {
       );
       actions(
         h("button", { class: "btn", onclick: () => go("open") }, "Back"),
-        h("button", { class: "btn", onclick: () => begin(true) }, "Practice run"),
+        h("button", { class: "btn", onclick: () => begin(true) }, "Dry run"),
         h(
           "button",
           { class: "btn primary", onclick: () => begin(false) },
@@ -129,11 +127,11 @@ function pullView() {
   };
 
   show(
-    h("h1", {}, "Get downloads from my old computer"),
+    h("h1", {}, "Receive from old computer"),
     h(
       "p",
       {},
-      'On the old computer, choose "Share over Wi-Fi". Then find it here, or type the address and code it shows. Files already here and identical are skipped.',
+      'Start "Share over Wi-Fi" on your old computer, then find it here or enter its address and code. Identical files are skipped.',
     ),
     h(
       "div",
@@ -141,7 +139,7 @@ function pullView() {
       h(
         "div",
         { class: "row" },
-        h("button", { class: "btn", onclick: find }, "Find my old computer"),
+        h("button", { class: "btn", onclick: find }, "Find on network"),
       ),
       found,
       h("div", { class: "mt" }),
@@ -156,11 +154,11 @@ function pullView() {
 
 async function runPull(address, code, shares, dry) {
   const bar = h("i");
-  const status = h("div", { "aria-live": "polite" }, "Startingâ€¦");
+  const status = h("div", { "aria-live": "polite" }, "Starting…");
   const cancel = h("button", { class: "btn" }, "Stop");
   show(
-    h("h1", {}, dry ? "Practice run" : "Copying"),
-    h("p", {}, "If this stops, run it again. Molt continues where it left off."),
+    h("h1", {}, dry ? "Dry run" : "Copying"),
+    h("p", {}, "If interrupted, run again to resume."),
     h(
       "div",
       { class: "card" },
@@ -169,7 +167,7 @@ async function runPull(address, code, shares, dry) {
     ),
   );
   actions(cancel);
-  setStatus(dry ? "Practice runâ€¦" : "Copyingâ€¦", true);
+  setStatus(dry ? "Dry run…" : "Copying…", true);
   try {
     const { id } = await api("POST", "/pull", {
       address,
@@ -196,10 +194,7 @@ async function runPull(address, code, shares, dry) {
     });
     if (end.status === "cancelled") {
       setStatus("Stopped");
-      show(
-        h("h1", {}, "Stopped"),
-        h("p", {}, "Run it again to continue where it stopped."),
-      );
+      show(h("h1", {}, "Stopped"), h("p", {}, "Run again to resume."));
       return actions(
         h("button", { class: "btn", onclick: pullView }, "Back"),
         h(
@@ -225,7 +220,7 @@ async function runPull(address, code, shares, dry) {
       h(
         "h1",
         {},
-        dry ? "Practice run finished" : failed.length ? "Copied with problems" : "Copied",
+        dry ? "Dry run finished" : failed.length ? "Copied with problems" : "Copied",
       ),
       h(
         "div",
@@ -267,7 +262,7 @@ async function runPull(address, code, shares, dry) {
       h(
         "button",
         { class: "btn primary", onclick: () => go("open") },
-        got && !dry ? "Continue: review the plan" : "Continue to open the bundle",
+        got && !dry ? "Review plan" : "Open bundle",
       ),
     );
   } catch (e) {

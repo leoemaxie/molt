@@ -21,7 +21,7 @@ async function scanView() {
     h(
       "p",
       {},
-      "Molt takes stock of your development setup so it can be rebuilt on another computer. It only reads: the single thing it writes is the bundle folder below.",
+      "Scans your setup without modifying your system. Only the bundle folder below is written.",
     ),
     h(
       "div",
@@ -34,13 +34,7 @@ async function scanView() {
         "Code repositories",
       ].map((t) => h("span", { class: "chip" }, t)),
     ),
-    h(
-      "div",
-      { class: "card" },
-      field("Save the bundle in this folder", input),
-      pluginPicker(),
-      box,
-    ),
+    h("div", { class: "card" }, field("Bundle folder", input), pluginPicker(), box),
   );
   if (existing.exists) {
     const when = existing.machine.scanned_at
@@ -49,12 +43,16 @@ async function scanView() {
     box.append(
       note(
         "ok",
-        `A scan from ${when} is already here: ${plural(existing.items.length, "item")}.`,
+        `Existing scan from ${when} (${plural(existing.items.length, "item")}).`,
       ),
     );
     actions(
-      h("button", { class: "btn", onclick: () => runScan(box) }, "Scan again"),
-      h("button", { class: "btn primary", onclick: () => go("health") }, "Use it"),
+      h("button", { class: "btn", onclick: () => runScan(box) }, "Rescan"),
+      h(
+        "button",
+        { class: "btn primary", onclick: () => go("health") },
+        "Use existing scan",
+      ),
     );
   } else {
     actions(
@@ -100,7 +98,7 @@ function pluginPicker() {
   return h(
     "details",
     { class: "group" },
-    h("summary", {}, "Choose what to scan ", count),
+    h("summary", {}, "What to scan ", count),
     h("div", { class: "items" }, rows),
   );
 }
@@ -195,12 +193,8 @@ async function runScan(box) {
       list,
     );
     actions(
-      h("button", { class: "btn", onclick: () => runScan(box) }, "Scan again"),
-      h(
-        "button",
-        { class: "btn primary", onclick: () => go("health") },
-        "Continue to health check",
-      ),
+      h("button", { class: "btn", onclick: () => runScan(box) }, "Rescan"),
+      h("button", { class: "btn primary", onclick: () => go("health") }, "Health check"),
     );
   } catch (e) {
     setStatus("Scan failed");

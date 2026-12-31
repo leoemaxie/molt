@@ -186,9 +186,9 @@ export function showPlugins() {
 function commands() {
   return [
     { label: "Go to Home", run: () => go("home") },
-    { label: "Moving out: scan this computer", run: () => go("scan") },
-    { label: "Setting up: open a bundle", run: () => go("open") },
-    { label: "Setting up: get downloads from my old computer", run: () => go("pull") },
+    { label: "Scan this computer", run: () => go("scan") },
+    { label: "Open bundle", run: () => go("open") },
+    { label: "Receive from old computer", run: () => go("pull") },
     { label: "Show plugins", run: showPlugins },
     { label: "Show log", run: () => $("#logBtn").click() },
     ...THEMES.map(([value, label]) => ({

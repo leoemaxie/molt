@@ -12,7 +12,7 @@ function doneView() {
     h(
       "p",
       {},
-      "Molt saved what it found in one folder. Take that folder to your new computer and Molt will set it up from there.",
+      "Your setup is saved to the folder below. Move it to your new computer to restore.",
     ),
     h(
       "div",
@@ -35,7 +35,7 @@ function doneView() {
         ),
       ),
     ),
-    h("h2", {}, "Get it to your new computer"),
+    h("h2", {}, "Move to your new computer"),
     h(
       "div",
       { class: "grid" },
@@ -46,7 +46,7 @@ function doneView() {
         h(
           "p",
           { class: "muted" },
-          "Easiest when both computers are on the same network. Molt sends the bundle and your package downloads, so nothing is downloaded twice.",
+          "Best on the same network. Transfers the bundle and cached packages directly.",
         ),
       ),
       h(
@@ -56,22 +56,22 @@ function doneView() {
         h(
           "p",
           { class: "muted" },
-          "Copy the whole bundle folder across. Package downloads are not included, so the new computer fetches them itself.",
+          "Copy the bundle folder manually. Packages are downloaded on the new computer.",
         ),
       ),
     ),
-    h("h2", {}, "Then, on the new computer"),
+    h("h2", {}, "On the new computer"),
     h(
       "ol",
       { class: "steps-list" },
       h("li", {}, "Install Molt and open it."),
-      h("li", {}, 'Choose "I am setting up this computer".'),
-      h("li", {}, "Open the bundle folder, review the plan, and install."),
+      h("li", {}, 'Choose "Setting up this computer".'),
+      h("li", {}, "Open the bundle, review the plan, and install."),
     ),
     h(
       "p",
       { class: "muted mt" },
-      "The bundle lists your settings and what is installed. Passwords, tokens and private keys are never included.",
+      "Passwords, tokens, and private keys are never included.",
     ),
   );
   actions(
@@ -92,7 +92,7 @@ async function shareView() {
         h(
           "p",
           {},
-          "Both computers must be on the same Wi-Fi or cable network. Molt shares only the folders listed in the bundle, read only, and only to a computer that has the code.",
+          "Both computers must be on the same network. Shares are read-only and require the pairing code.",
         ),
       );
       actions(
@@ -105,14 +105,14 @@ async function shareView() {
     const addr = st.addresses?.[0] || "this-computer:" + st.port;
     fill(
       box,
-      note("ok", "Sharing is on. Keep Molt open until the new computer has finished."),
+      note("ok", "Sharing active. Keep Molt open until the transfer finishes."),
       h(
         "div",
         { class: "card" },
         h(
           "div",
           { class: "muted" },
-          'On the new computer, open Molt, choose "I am setting up this computer", then "Get downloads from my old computer", and type:',
+          'On the new computer, choose "Setting up this computer" → "Receive from old computer" and enter:',
         ),
         h(
           "div",
@@ -131,14 +131,14 @@ async function shareView() {
         h(
           "p",
           { class: "muted" },
-          "Other addresses to try: " + st.addresses.slice(1).join(", "),
+          "Other addresses: " + st.addresses.slice(1).join(", "),
         ),
-      h("h2", {}, "Being shared"),
+      h("h2", {}, "Shared folders"),
       h(
         "ul",
         { class: "plain" },
         [
-          { name: "Your Molt bundle", path: state.bundle, files: null },
+          { name: "Molt bundle", path: state.bundle, files: null },
           ...(st.shares || []),
         ].map((x) =>
           h(

@@ -11,10 +11,7 @@ const LABEL = { error: "Needs action", warning: "Worth a look", info: "Info" };
 async function healthView() {
   setStep("old", 1);
   setStatus("Checking health…", true);
-  show(
-    h("h1", {}, "Health check"),
-    h("p", {}, spinner(), " Looking for things to fix before you leave…"),
-  );
+  show(h("h1", {}, "Health check"), h("p", {}, spinner(), " Checking your setup…"));
   try {
     const { report, live } = await api("GET", "/doctor" + q(state.bundle));
     const findings = report.findings.toSorted(
@@ -37,8 +34,8 @@ async function healthView() {
         "p",
         {},
         findings.length
-          ? "Fix what you can before wiping this computer. Work that exists only here matters most."
-          : "Nothing needs fixing. This computer looks healthy.",
+          ? "Review and resolve these items before switching computers."
+          : "No issues found.",
       ),
       findings.length > 0 &&
         filterChips(
@@ -49,11 +46,7 @@ async function healthView() {
           draw,
         ),
       list,
-      !live &&
-        note(
-          "",
-          "This bundle was scanned on another computer, so checks that need the live machine were skipped.",
-        ),
+      !live && note("", "Scanned on another computer. Live checks were skipped."),
       ...(report.warnings || []).map((w) => note("", w)),
     );
     actions(
@@ -75,7 +68,7 @@ function findingRow(f) {
     h("h3", {}, f.title),
     f.detail && h("div", {}, f.detail),
     f.location && h("div", { class: "mono muted" }, f.location),
-    f.fix && h("div", { class: "fix" }, "What to do: ", f.fix),
+    f.fix && h("div", { class: "fix" }, "Fix: ", f.fix),
   );
 }
 

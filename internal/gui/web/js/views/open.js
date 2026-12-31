@@ -20,12 +20,7 @@ async function openView(message) {
       const b = await api("GET", "/bundle" + q(state.bundle));
       if (!b.exists) {
         opened = false;
-        return result.replaceChildren(
-          note(
-            "err",
-            "No bundle in this folder. Choose the folder that holds molt.toml.",
-          ),
-        );
+        return result.replaceChildren(note("err", "No molt.toml found in this folder."));
       }
       opened = true;
       const m = b.machine;
@@ -40,7 +35,7 @@ async function openView(message) {
         m.os !== state.info.os &&
           note(
             "",
-            `This bundle came from ${m.os} and this computer runs ${state.info.os}. Molt translates what it can and lists the rest as steps for you.`,
+            `Created on ${m.os}; this computer runs ${state.info.os}. Compatible items are translated automatically; the rest are listed as manual steps.`,
           ),
       );
       drawActions();
@@ -56,7 +51,7 @@ async function openView(message) {
       h(
         "button",
         { class: "btn", onclick: () => go("pull") },
-        "Get downloads from my old computer",
+        "Receive from old computer",
       ),
       h("button", { class: "btn", onclick: open }, "Open"),
       opened &&
@@ -112,7 +107,7 @@ async function openView(message) {
 
   show(
     h("h1", {}, "Open your bundle"),
-    h("p", {}, "Choose the folder you copied from your old computer."),
+    h("p", {}, "Select the bundle folder from your old computer."),
     message && note("err", message),
     h(
       "div",
